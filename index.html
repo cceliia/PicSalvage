@@ -1,0 +1,5462 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; child-src blob:; img-src blob: data:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <meta
+      name="description"
+      content="从相册缓存中提取 JPEG、PNG、WebP 和 GIF 图片。仅在本机处理，支持离线扫描、去重、预览与批量保存。"
+    />
+    <title>PicSalvage · 找回误删的照片</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%235253ef'/%3E%3Ccircle cx='27' cy='12' r='5' fill='%23fff078'/%3E%3Cpath d='M5 30L15 13 23 24 28 20 35 30Z' fill='white'/%3E%3C/svg%3E"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #191b36;
+        --blue: #5254ef;
+        --lav: #eceeff;
+        --mist: #f3f5fb;
+        --muted: #60677f;
+        --gap: 22px;
+        --rad: 24px;
+        --card: 28px;
+        --shadow: 0 18px 60px #0b103027;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        color: var(--ink);
+        font:
+          16px/1.55 "Segoe UI",
+          "PingFang SC",
+          "Microsoft YaHei",
+          "Noto Sans SC",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 18px;
+      }
+      button,
+      a,
+      select,
+      label {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: 0;
+        padding: 0;
+        background: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        font-weight: 650;
+        cursor: pointer;
+        line-height: 1.4;
+        transition:
+          background 0.18s,
+          transform 0.18s,
+          color 0.18s;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+      button:focus-visible,
+      a:focus-visible,
+      select:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #ffab30;
+        outline-offset: 4px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3,
+      strong,
+      b {
+        font-weight: 750;
+      }
+      h2 {
+        font-size: clamp(28px, 2.45vw, 36px);
+        letter-spacing: -0.035em;
+        line-height: 1.33;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .symbols {
+        position: absolute;
+        pointer-events: none;
+      }
+      .i {
+        display: inline-block;
+        width: 1.28em;
+        height: 1.28em;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .wrap {
+        width: min(89%, 1216px);
+        margin: auto;
+      }
+      header {
+        background: #fff;
+        position: relative;
+        z-index: 3;
+      }
+      .bar,
+      .headEnd,
+      nav,
+      .logo,
+      .actions,
+      .privacy,
+      .guideHead,
+      .device,
+      .between,
+      .viewHeader,
+      .viewBottom,
+      .resultsHead,
+      .filterRow,
+      .tray,
+      .tick,
+      .scanStats,
+      #pathBar,
+      #pathBar > div,
+      footer > div {
+        display: flex;
+        align-items: center;
+      }
+      .bar,
+      .between,
+      .viewHeader,
+      .resultsHead,
+      .filterRow,
+      .tray,
+      .scanStats,
+      .guideHead,
+      #pathBar,
+      footer > div {
+        justify-content: space-between;
+      }
+      .bar {
+        height: 96px;
+        gap: 20px;
+        position: relative;
+      }
+      .logo {
+        font-size: 28px;
+        font-weight: 850;
+        letter-spacing: -1.45px;
+        gap: 9px;
+        font-family: "Segoe UI", Arial, sans-serif;
+        line-height: 1;
+      }
+      .logo svg {
+        width: 46px;
+        height: 46px;
+      }
+      nav {
+        gap: 48px;
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      nav a {
+        font-weight: 600;
+        padding: 14px 1px;
+        position: relative;
+      }
+      nav a.active,
+      nav a:hover {
+        color: var(--blue);
+      }
+      nav a.active:after {
+        content: "";
+        position: absolute;
+        bottom: 3px;
+        width: 21px;
+        height: 4px;
+        border-radius: 4px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--blue);
+      }
+      .mobileMenu {
+        display: none;
+      }
+      .offline {
+        font-size: 15px;
+        color: #4b4bdb;
+        background: #eff0ff;
+        padding: 12px 19px;
+        border-radius: 30px;
+      }
+      .hero {
+        position: relative;
+        isolation: isolate;
+        display: flex;
+        align-items: center;
+        min-height: clamp(372px, 33vw, 450px);
+        overflow: hidden;
+        border-radius: 32px;
+        background: #5055f1;
+        color: white;
+      }
+      .intro {
+        padding: 50px 0 50px 5.5%;
+        width: 56%;
+        position: relative;
+        z-index: 1;
+      }
+      h1 {
+        font-size: clamp(42px, 4.22vw, 59px);
+        line-height: 1.22;
+        letter-spacing: -0.012em;
+      }
+      .subtitle {
+        font-weight: 500;
+        font-size: clamp(16px, 1.38vw, 20px);
+        margin: 19px 0 36px;
+        line-height: 1.7;
+        letter-spacing: 0.01em;
+      }
+      .actions {
+        gap: 15px;
+      }
+      .yellow {
+        background: #ffec68;
+        color: #171a3b;
+        border-radius: 100px;
+        min-height: 64px;
+        padding: 14px 29px;
+        gap: 11px;
+        font-weight: 750;
+        font-size: 20px;
+      }
+      .folderPick {
+        background: #fff;
+        color: #373ab9;
+      }
+      .yellow .i {
+        width: 1.4em;
+        height: 1.4em;
+      }
+      .demo {
+        color: #fff;
+        font-size: 16px;
+        padding: 10px 0;
+        gap: 6px;
+      }
+      .demo .i {
+        width: 1.4em;
+        height: 1.4em;
+      }
+      .heroFoot {
+        display: flex;
+        align-items: center;
+        gap: 26px;
+        margin-top: 13px;
+      }
+      .privacy {
+        font-size: 15px;
+        color: #f0f2ff;
+        gap: 7px;
+      }
+      #caution {
+        background: #fff0d6;
+        color: #73310c;
+        border-radius: 19px;
+        padding: 17px 23px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin: 18px 0 0;
+        line-height: 1.6;
+      }
+      #caution .i {
+        width: 30px;
+        height: 30px;
+        color: #e26123;
+      }
+      #caution strong {
+        font-size: 18px;
+        color: #ac3909;
+        display: inline-block;
+        margin-right: 14px;
+      }
+      #caution span {
+        font-weight: 500;
+      }
+      #keys,
+      #keyList {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      #keys {
+        margin: 18px 0 0;
+        gap: 17px 24px;
+      }
+      #keyList button {
+        background: #eff0ff;
+        color: #4547bd;
+        min-height: 40px;
+        border-radius: 10px;
+        padding: 7px 14px;
+        font:
+          600 15px/1.4 "Segoe UI",
+          sans-serif;
+      }
+      #keyList button .i {
+        width: 16px;
+        height: 16px;
+      }
+      #moreDevices {
+        display: grid;
+        gap: 12px;
+        margin-top: 16px;
+      }
+      .deviceRow {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 16px;
+        scroll-margin-bottom: 16px;
+      }
+      .deviceLabel {
+        background: var(--mist);
+        padding: 15px 21px;
+        border-radius: 16px;
+        justify-content: space-between;
+        font-size: 18px;
+        min-height: 58px;
+      }
+      .deviceLabel .i {
+        color: var(--blue);
+        transition: transform 0.18s;
+      }
+      .deviceLabel[aria-expanded="true"] {
+        color: white;
+        background: var(--blue);
+      }
+      .deviceLabel[aria-expanded="true"] .i {
+        transform: rotate(45deg);
+        color: inherit;
+      }
+      .devicePanel {
+        grid-column: 1/-1;
+        min-width: 0;
+        padding: 16px 20px;
+        background: #f0f1ff;
+        border-radius: 16px;
+      }
+      .devicePanel p {
+        color: #404562;
+        margin-bottom: 10px;
+      }
+      .devicePanel > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 5px 14px;
+        background: white;
+        border-radius: 11px;
+      }
+      .devicePanel > div + div {
+        margin-top: 8px;
+      }
+      .devicePanel code {
+        min-width: 0;
+      }
+      .heroart {
+        position: absolute;
+        right: 1%;
+        width: 49.5%;
+        max-height: 99%;
+        overflow: visible;
+        pointer-events: none;
+        z-index: -1;
+      }
+      #tutorial {
+        margin: 54px 0 0;
+      }
+      .device,
+      .filters {
+        padding: 5px;
+        border-radius: 30px;
+        gap: 3px;
+        background: #f3f4fa;
+      }
+      .device button,
+      .filters button {
+        border-radius: 24px;
+        padding: 10px 23px;
+        font-size: 15px;
+        min-height: 40px;
+        color: #626680;
+      }
+      .device button[aria-pressed="true"],
+      .filters button[aria-pressed="true"] {
+        background: var(--blue);
+        color: white;
+      }
+      #steps {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--gap);
+        margin-top: 25px;
+      }
+      .step {
+        display: flex;
+        position: relative;
+        flex-direction: column;
+        gap: 6px;
+        border-radius: var(--rad);
+        padding: 22px 12px 27px;
+        min-width: 0;
+      }
+      .step,
+      .illustration {
+        background: var(--surface);
+        color: var(--ink);
+      }
+      [data-step="0"] {
+        --surface: #eeefff;
+        --tint: #6063ec;
+      }
+      [data-step="1"] {
+        --surface: #fff1df;
+        --tint: #eb6c35;
+      }
+      [data-step="2"] {
+        --surface: #e0f8f1;
+        --tint: #119574;
+      }
+      .stepNo,
+      .plus {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        left: 22px;
+        top: 22px;
+        width: 33px;
+        height: 33px;
+        font:
+          800 18px/1 "Segoe UI",
+          Arial,
+          sans-serif;
+        color: white;
+        background: var(--tint);
+      }
+      .plus {
+        left: auto;
+        right: 19px;
+        color: var(--tint);
+        background: #ffffffcf;
+      }
+      .illustration {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      .step .illustration {
+        background: none;
+      }
+      .illustration svg {
+        width: clamp(175px, 17vw, 231px);
+        max-width: 100%;
+        display: block;
+      }
+      .step strong {
+        font-size: clamp(19px, 1.52vw, 22px);
+        line-height: 1.45;
+        letter-spacing: -0.02em;
+      }
+      .stepSub {
+        color: #565d74;
+        font-size: 16px;
+        font-weight: 400;
+      }
+      #pathBar {
+        background: var(--mist);
+        border-radius: 17px;
+        margin: 23px 0 16px;
+        padding: 14px 24px;
+        gap: 20px;
+      }
+      #pathBar > div {
+        gap: 20px;
+      }
+      code {
+        font:
+          500 16px/1.55 Consolas,
+          "Courier New",
+          monospace;
+        overflow-wrap: anywhere;
+        color: #404562;
+        user-select: all;
+      }
+      .textBtn {
+        color: #494cd4;
+        flex: none;
+        min-height: 42px;
+      }
+      #context {
+        font-size: 16px;
+        color: var(--muted);
+        margin-top: 16px;
+      }
+      #faq {
+        margin: 68px 0 80px;
+      }
+      #faq h2 {
+        margin-bottom: 16px;
+      }
+      details {
+        border-bottom: 1px solid #e8eaf2;
+      }
+      summary {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        font-size: 18px;
+        font-weight: 650;
+        cursor: pointer;
+        padding: 24px 0;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary svg {
+        color: var(--blue);
+        transition: transform 0.18s;
+      }
+      details[open] summary svg {
+        transform: rotate(45deg);
+      }
+      details p {
+        max-width: 900px;
+        line-height: 1.9;
+        color: var(--muted);
+        padding-bottom: 25px;
+      }
+      footer {
+        background: var(--mist);
+        color: var(--muted);
+        padding: 34px 0;
+      }
+      footer span {
+        font-size: 21px;
+        letter-spacing: -0.8px;
+        color: var(--ink);
+        font-weight: 800;
+      }
+      footer a {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .mainBtn,
+      .secondary {
+        min-height: 48px;
+        padding: 11px 23px;
+        border-radius: 28px;
+        flex: none;
+      }
+      .mainBtn {
+        background: #4e51e8;
+        color: #fff;
+      }
+      .secondary,
+      .square {
+        background: #eef0fa;
+        color: var(--ink);
+      }
+      .square {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        flex: none;
+      }
+      dialog {
+        padding: 0;
+        max-width: min(94%, 520px);
+        width: 100%;
+        max-height: 92vh;
+        max-height: 92dvh;
+        border: 0;
+        border-radius: var(--rad);
+        background: white;
+        color: var(--ink);
+        box-shadow: var(--shadow);
+        overscroll-behavior: contain;
+      }
+      dialog::backdrop {
+        background: #101634a8;
+      }
+      body:has(dialog[open]) {
+        overflow: hidden;
+      }
+      .dismiss {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        z-index: 2;
+        background: #f2f4fc;
+      }
+      #guideDialog .dismiss {
+        background: white;
+      }
+      #guideArt {
+        padding: 16px;
+      }
+      #guideArt svg {
+        width: 224px;
+      }
+      .guideText,
+      .packBody {
+        padding: 30px;
+      }
+      dialog h2 {
+        font-size: 26px;
+        letter-spacing: -0.02em;
+      }
+      #stepContent,
+      dialog p {
+        line-height: 1.8;
+        color: #555b74;
+        margin: 14px 0 22px;
+        overflow-wrap: anywhere;
+      }
+      #stepContent strong {
+        color: var(--ink);
+      }
+      #stepContent code {
+        display: block;
+        background: var(--mist);
+        border-radius: 12px;
+        margin: 14px 0;
+        padding: 13px;
+      }
+      #drop {
+        position: fixed;
+        inset: 0;
+        background: #242671bb;
+        display: grid;
+        place-items: center;
+        z-index: 30;
+        pointer-events: none;
+      }
+      #drop > div {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 30px;
+        font-size: 24px;
+        font-weight: 700;
+        background: #fff;
+        color: var(--blue);
+        padding: 40px;
+      }
+      #notice {
+        position: fixed;
+        z-index: 25;
+        bottom: max(30px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 90%;
+        background: var(--ink);
+        font-weight: 550;
+        color: #fff;
+        padding: 14px 24px;
+        border-radius: 17px;
+        box-shadow: var(--shadow);
+        pointer-events: none;
+      }
+      #notice:empty {
+        display: none;
+      }
+      .scan {
+        min-height: 390px;
+        border-radius: var(--card);
+        background: var(--lav);
+        display: grid;
+        place-items: center;
+        padding: 35px 18px;
+        text-align: center;
+      }
+      .scanBody {
+        max-width: 560px;
+        width: 100%;
+        min-width: 0;
+      }
+      .scanPic {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 70px;
+        height: 70px;
+        background: #fff;
+        border-radius: 24px;
+        margin: 0 auto 18px;
+        color: var(--blue);
+        font-size: 27px;
+      }
+      .scanStats,
+      .source {
+        color: var(--muted);
+        word-break: break-word;
+        margin-top: 10px;
+      }
+      .scanActions {
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+        margin-top: 20px;
+      }
+      .scan .secondary {
+        background: white;
+      }
+      progress {
+        width: 100%;
+        height: 12px;
+        margin: 20px 0 0;
+        appearance: none;
+        border: 0;
+        background: #d8dcf5;
+        border-radius: 18px;
+        accent-color: var(--blue);
+      }
+      progress::-webkit-progress-bar {
+        background: #d8dcf5;
+        border-radius: 18px;
+      }
+      progress::-webkit-progress-value {
+        background: var(--blue);
+        border-radius: 18px;
+      }
+      progress::-moz-progress-bar {
+        background: var(--blue);
+        border-radius: 18px;
+      }
+      .results {
+        padding-top: 22px;
+      }
+      #galleryTitle:focus {
+        outline: 0;
+      }
+      #info,
+      #shown,
+      #selStatus {
+        color: var(--muted);
+      }
+      #info {
+        margin-top: 9px;
+      }
+      #warn {
+        background: #fff4d9;
+        color: #744921;
+        padding: 15px;
+        border-radius: 12px;
+        margin: 20px 0;
+      }
+      .filterRow {
+        margin: 30px 0 14px;
+        gap: 12px 20px;
+        flex-wrap: wrap;
+      }
+      .filters {
+        display: flex;
+        max-width: 100%;
+        margin-right: auto;
+      }
+      .filters button {
+        padding: 9px 17px;
+        white-space: nowrap;
+      }
+      .tick {
+        font-size: 16px;
+        gap: 7px;
+        cursor: pointer;
+        flex: none;
+      }
+      .tick input {
+        margin: 0;
+        accent-color: var(--blue);
+        width: 19px;
+        height: 19px;
+        cursor: pointer;
+      }
+      .select {
+        flex: none;
+        position: relative;
+      }
+      .select:after {
+        content: "";
+        position: absolute;
+        right: 16px;
+        top: 17px;
+        width: 7px;
+        height: 7px;
+        border-bottom: 2px solid;
+        border-right: 2px solid;
+        transform: rotate(45deg);
+        pointer-events: none;
+      }
+      select {
+        appearance: none;
+        background: var(--mist);
+        border: 0;
+        padding: 0 38px 0 16px;
+        border-radius: 23px;
+        font-weight: 550;
+        cursor: pointer;
+        height: 45px;
+      }
+      .resultTools {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 13px;
+        flex-wrap: wrap;
+      }
+      #clearAll {
+        margin-left: auto;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 23px 18px;
+      }
+      .tile {
+        position: relative;
+      }
+      .thumb {
+        display: flex;
+        width: 100%;
+        aspect-ratio: 1/1;
+        background: var(--mist);
+        color: var(--muted);
+        overflow: hidden;
+        position: relative;
+        border-radius: 20px;
+      }
+      .thumb canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.25s;
+      }
+      .catMeta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 8px 3px 0;
+        font-size: 15px;
+        gap: 6px;
+        font-weight: 600;
+        color: #535975;
+      }
+      .thumb span {
+        position: absolute;
+        background: #202045cc;
+        color: white;
+        border-radius: 8px;
+        padding: 4px 8px;
+        font-size: 14px;
+        bottom: 11px;
+        left: 11px;
+      }
+      .tilePick {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        top: 1px;
+        right: 1px;
+        width: 48px;
+        height: 48px;
+        color: transparent;
+      }
+      .tilePick .i {
+        width: 27px;
+        height: 27px;
+        border: 2.5px solid white;
+        border-radius: 50%;
+        padding: 2px;
+        background: #252a5059;
+        box-shadow: 0 1px 4px #0002;
+        stroke-width: 3;
+      }
+      .tilePick[aria-pressed="true"] {
+        color: white;
+      }
+      .tilePick[aria-pressed="true"] .i {
+        background: var(--blue);
+      }
+      .tile:has(.tilePick[aria-pressed="true"]) .thumb {
+        outline: 4px solid var(--blue);
+        outline-offset: 1px;
+      }
+      .tray {
+        position: sticky;
+        bottom: 16px;
+        margin-top: 24px;
+        z-index: 1;
+        border-radius: 22px;
+        background: #ecedff;
+        box-shadow: 0 6px 28px #21239916;
+        padding: 16px 20px;
+        gap: 10px;
+      }
+      #selStatus {
+        font-weight: 600;
+        color: #33356b;
+      }
+      #pages {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 22px;
+        margin-top: 34px;
+      }
+      .emptyGrid {
+        grid-column: 1/-1;
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        background: var(--mist);
+        padding: 62px 10px;
+        border-radius: 20px;
+      }
+      #viewer {
+        max-width: min(96vw, 1100px);
+        max-height: 97vh;
+        max-height: 97dvh;
+        background: #14172e;
+        color: #fff;
+      }
+      .viewHeader {
+        padding: 12px 20px;
+      }
+      .viewHeader .square,
+      .stage .square {
+        background: #383b56;
+        color: white;
+      }
+      .stage {
+        display: flex;
+        position: relative;
+        justify-content: center;
+        align-items: center;
+        height: 63vh;
+        height: 63dvh;
+        min-height: 120px;
+        background: #0e1022;
+        touch-action: pan-y pinch-zoom;
+      }
+      .stage .square {
+        position: absolute;
+        background: #191b40b8;
+      }
+      .previous {
+        left: 14px;
+      }
+      .next {
+        right: 14px;
+      }
+      #photo {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .viewBottom {
+        padding: 18px 22px;
+        gap: 22px;
+      }
+      .viewBottom > div {
+        flex: 1;
+        min-width: 0;
+      }
+      #viewSource {
+        font-size: 15px;
+        color: #bec1d9;
+        margin: 3px 0 0;
+        line-height: 1.4;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #packChoices,
+      #packActions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      #packHeading {
+        padding-right: 34px;
+      }
+      #packStatus:empty,
+      #packInfo:empty,
+      #packActions:empty,
+      #packChoices:empty {
+        display: none;
+      }
+      @media (hover: hover) {
+        .mainBtn:hover {
+          background: #3e3fcf;
+        }
+        .yellow:hover,
+        .step:hover {
+          transform: translateY(-4px);
+        }
+        .yellow:hover {
+          background: #fff58a;
+        }
+        .folderPick:hover {
+          background: #eef5ff;
+        }
+        .offline:hover,
+        .secondary:hover,
+        .square:hover {
+          background: #dee1ff;
+        }
+        .deviceLabel[aria-expanded="false"]:hover {
+          background: var(--lav);
+          color: var(--blue);
+        }
+        .demo:hover,
+        .textBtn:hover {
+          opacity: 0.83;
+        }
+        .step:hover .plus {
+          background: var(--tint);
+          color: white;
+        }
+        .thumb:hover canvas {
+          transform: scale(1.035);
+        }
+        summary:hover {
+          color: var(--blue);
+        }
+      }
+      @media (min-width: 1550px) {
+        .wrap {
+          width: min(86%, 1350px);
+        }
+        .hero {
+          min-height: 484px;
+        }
+        .grid {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 1120px) {
+        .wrap {
+          width: 92%;
+        }
+        .bar {
+          height: 85px;
+        }
+        nav {
+          gap: 32px;
+        }
+        .intro {
+          padding-left: 4.5%;
+        }
+        .heroart {
+          width: 49%;
+          right: 0;
+        }
+        .subtitle {
+          margin: 15px 0 29px;
+        }
+        .yellow {
+          font-size: 18px;
+          min-height: 57px;
+          padding: 13px 25px;
+        }
+        .demo {
+          font-size: 17px;
+        }
+        .stepNo,
+        .plus {
+          top: 15px;
+          left: 15px;
+          width: 30px;
+          height: 30px;
+          font-size: 16px;
+        }
+        .plus {
+          left: auto;
+          right: 15px;
+        }
+        .stepSub {
+          font-size: 15px;
+        }
+        #steps {
+          gap: 16px;
+        }
+        .step {
+          padding: 34px 7px 24px;
+        }
+      }
+      @media (max-width: 940px) {
+        .hero {
+          min-height: 338px;
+        }
+        .intro {
+          padding: 40px 0 40px 4.4%;
+          width: 55%;
+        }
+        h1 {
+          font-size: clamp(32px, 4.6vw, 44px);
+        }
+        .subtitle {
+          max-width: 18em;
+          text-wrap: balance;
+        }
+        .bar {
+          height: 79px;
+        }
+        .logo {
+          font-size: 24px;
+          gap: 6px;
+        }
+        .logo svg {
+          width: 40px;
+          height: 40px;
+        }
+        nav {
+          gap: 20px;
+        }
+        nav a {
+          font-size: 15px;
+        }
+        .offline {
+          font-size: 14px;
+          padding: 10px 14px;
+        }
+        .actions {
+          gap: 21px;
+        }
+        .yellow {
+          font-size: 17px;
+        }
+        .demo {
+          font-size: 16px;
+        }
+        .privacy {
+          margin-top: 19px;
+          font-size: 14px;
+        }
+        .guideHead {
+          gap: 15px;
+        }
+        #tutorial {
+          margin-top: 42px;
+        }
+        .device button {
+          padding: 8px 16px;
+        }
+        .stepSub {
+          display: none;
+        }
+        .step strong {
+          font-size: 18px;
+        }
+        .step .illustration svg {
+          width: 160px;
+        }
+        #pathBar > div {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 0;
+        }
+        .grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .filters {
+          margin-right: 0;
+        }
+        .filters button {
+          padding: 8px 13px;
+        }
+      }
+      @media (max-width: 740px) {
+        .wrap {
+          width: calc(100% - 36px);
+          max-width: 565px;
+        }
+        .bar {
+          height: 72px;
+          gap: 8px;
+        }
+        .logo {
+          font-size: 24px;
+          letter-spacing: -1px;
+        }
+        .logo svg {
+          width: 37px;
+          height: 37px;
+        }
+        .headEnd {
+          gap: 12px;
+        }
+        .mobileMenu {
+          display: flex;
+          background: transparent;
+          width: 32px;
+          height: 40px;
+          font-size: 19px;
+        }
+        .offline {
+          font-size: 14px;
+          gap: 6px;
+          padding: 9px 12px;
+        }
+        nav {
+          display: none;
+          width: 100%;
+          border-radius: 20px;
+          top: 64px;
+          background: #fff;
+          box-shadow: var(--shadow);
+          padding: 10px;
+        }
+        nav.open {
+          display: flex;
+          flex-direction: column;
+          gap: 0;
+          align-items: stretch;
+        }
+        nav a {
+          padding: 14px;
+          font-size: 17px;
+          border-radius: 11px;
+        }
+        nav .active {
+          background: var(--mist);
+        }
+        nav a.active:after {
+          display: none;
+        }
+        .hero {
+          flex-direction: column;
+          justify-content: center;
+          padding: 12px 0 30px;
+          min-height: 0;
+          border-radius: 25px;
+        }
+        .intro {
+          width: 100%;
+          padding: 0 14px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          text-align: center;
+        }
+        .heroart {
+          position: relative;
+          order: -1;
+          width: min(88%, 350px);
+          max-height: none;
+          right: auto;
+          margin: 0 auto 2px;
+        }
+        h1 {
+          font-size: clamp(28px, 7.9vw, 41px);
+          letter-spacing: -0.01em;
+        }
+        .subtitle {
+          max-width: 23em;
+          font-size: 16px;
+          line-height: 1.6;
+          margin: 12px 0 23px;
+          text-wrap: balance;
+        }
+        .actions {
+          gap: 22px;
+          justify-content: center;
+        }
+        .yellow {
+          min-height: 54px;
+          padding: 12px 22px;
+          gap: 8px;
+        }
+        .demo {
+          gap: 6px;
+        }
+        .privacy {
+          margin: 18px 0 0;
+        }
+        .guideHead {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 16px;
+        }
+        #tutorial {
+          margin-top: 38px;
+        }
+        h2 {
+          font-size: 26px;
+        }
+        .device {
+          width: 100%;
+        }
+        .device button {
+          flex: 1;
+          font-size: 15px;
+          min-height: 39px;
+        }
+        #steps {
+          grid-template-columns: 1fr;
+          gap: 12px;
+          margin-top: 16px;
+        }
+        .step {
+          display: grid;
+          grid-template-columns: 30px 1fr 91px;
+          grid-template-rows: auto auto;
+          align-items: center;
+          justify-items: start;
+          padding: 18px 8px 18px 16px;
+          column-gap: 10px;
+          row-gap: 4px;
+          text-align: left;
+          border-radius: 20px;
+          min-height: 116px;
+        }
+        .stepNo {
+          position: static;
+          grid-row: 1/3;
+          width: 28px;
+          height: 28px;
+        }
+        .step .illustration {
+          grid-area: 1 / 3 / 3 / 4;
+        }
+        .step strong {
+          font-size: 18px;
+          align-self: end;
+          grid-area: 1 / 2;
+        }
+        .stepSub {
+          grid-area: 2 / 2;
+          display: block;
+          align-self: start;
+          font-size: 15px;
+          overflow-wrap: anywhere;
+        }
+        .plus {
+          width: 21px;
+          height: 21px;
+          font-size: 12px;
+          top: 8px;
+          right: 8px;
+        }
+        #pathBar {
+          padding: 18px;
+          gap: 6px;
+          align-items: flex-start;
+          flex-direction: column;
+          margin-top: 12px;
+        }
+        #pathBar > div {
+          max-width: 100%;
+        }
+        code {
+          font-size: 15px;
+        }
+        #faq {
+          margin: 42px 0 54px;
+        }
+        summary {
+          padding: 21px 0;
+          font-size: 17px;
+        }
+        footer > div {
+          flex-direction: column;
+          gap: 8px;
+        }
+        footer a {
+          font-size: 14px;
+        }
+        .guideText,
+        .packBody {
+          padding: 24px 20px;
+        }
+        dialog h2 {
+          font-size: 23px;
+        }
+        .guideText button,
+        .scanActions button,
+        .packBody button:not(.square) {
+          padding: 10px 17px;
+        }
+        .results {
+          padding-top: 12px;
+        }
+        .resultsHead {
+          align-items: center;
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 7px;
+        }
+        .resultsHead > div {
+          display: contents;
+        }
+        #info {
+          grid-row: 2;
+          grid-column: 1/-1;
+          margin: 0;
+        }
+        #galleryTitle {
+          font-size: clamp(20px, 6.2vw, 26px);
+          text-wrap: balance;
+        }
+        .resultsHead button {
+          padding: 9px 14px;
+          min-height: 41px;
+          font-size: 15px;
+        }
+        #info,
+        #shown,
+        .textBtn,
+        .tick,
+        #selStatus {
+          font-size: 15px;
+        }
+        .filterRow {
+          margin: 21px 0 6px;
+        }
+        .filters {
+          width: 100%;
+          justify-content: space-between;
+          gap: 0;
+        }
+        .filters button {
+          padding: 8px 0;
+          font-size: 14px;
+          flex: 1;
+        }
+        .resultTools {
+          gap: 10px;
+          margin-bottom: 8px;
+        }
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px 12px;
+        }
+        .thumb {
+          border-radius: 15px;
+        }
+        .catMeta {
+          font-size: 13px;
+          margin: 6px 1px 0;
+        }
+        .tray {
+          bottom: max(8px, env(safe-area-inset-bottom));
+          margin: 22px -6px 0;
+          padding: 12px;
+          border-radius: 18px;
+        }
+        .tray button {
+          padding: 10px 17px;
+        }
+        .viewHeader {
+          padding: 9px 14px;
+        }
+        .viewBottom {
+          flex-wrap: wrap;
+          padding: 14px;
+          gap: 12px;
+          justify-content: space-between;
+        }
+        .viewBottom > div {
+          flex-basis: 100%;
+        }
+        .stage {
+          height: 54vh;
+          height: 54dvh;
+        }
+        .stage .square {
+          width: 39px;
+          height: 39px;
+        }
+        .previous {
+          left: 6px;
+        }
+        .next {
+          right: 6px;
+        }
+      }
+      @media (max-width: 390px) {
+        .actions {
+          gap: 15px;
+        }
+        .yellow {
+          padding: 11px 17px;
+          font-size: 16px;
+        }
+        .demo {
+          font-size: 15px;
+        }
+        .logo {
+          font-size: 22px;
+        }
+        .headEnd {
+          gap: 6px;
+        }
+        .offline {
+          padding: 9px 11px;
+        }
+        .step {
+          grid-template-columns: 26px 1fr 76px;
+          padding-left: 11px;
+        }
+        .step strong {
+          font-size: 17px;
+        }
+        .stepSub {
+          font-size: 14px;
+        }
+      }
+      @media (max-width: 355px) {
+        .wrap {
+          width: calc(100% - 24px);
+        }
+        .offline span {
+          display: none;
+        }
+        .offline {
+          font-size: 17px;
+        }
+        .intro {
+          padding: 0 8px;
+        }
+        .actions {
+          gap: 10px;
+        }
+        .yellow {
+          padding: 10px 14px;
+        }
+        .step {
+          grid-template-columns: 26px 1fr 65px;
+        }
+        .resultsHead button .i {
+          display: none;
+        }
+        .resultsHead button {
+          padding: 9px 12px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *:before,
+        *:after {
+          transition: none !important;
+        }
+      }
+      @media (max-width: 1120px) {
+        #caution {
+          align-items: flex-start;
+          padding: 14px 18px;
+        }
+        #caution strong {
+          display: block;
+        }
+        .device button {
+          padding: 9px 16px;
+        }
+      }
+      @media (max-width: 940px) {
+        .actions {
+          gap: 12px;
+        }
+        .yellow {
+          padding: 11px 18px;
+          gap: 8px;
+        }
+        .privacy {
+          margin: 0;
+        }
+        .heroFoot {
+          gap: 16px;
+        }
+        .demo {
+          font-size: 15px;
+        }
+        .stepSub {
+          display: block;
+          font-size: 14px;
+          overflow-wrap: anywhere;
+        }
+        .device button {
+          padding: 9px 12px;
+          white-space: nowrap;
+        }
+        .guideHead h2 {
+          font-size: 26px;
+        }
+      }
+      @media (max-width: 740px) {
+        #caution {
+          border-radius: 18px;
+          padding: 13px 15px;
+          gap: 9px;
+          margin-top: 13px;
+        }
+        #moreDevices {
+          gap: 9px;
+          margin-top: 12px;
+        }
+        .deviceRow {
+          gap: 8px;
+        }
+        .deviceLabel {
+          font-size: 16px;
+          padding: 11px 14px;
+          min-height: 49px;
+          gap: 5px;
+          border-radius: 13px;
+        }
+        .devicePanel {
+          padding: 12px;
+          border-radius: 14px;
+        }
+        .devicePanel > div {
+          padding: 6px 10px;
+          gap: 8px;
+        }
+        .devicePanel .textBtn {
+          font-size: 14px;
+          gap: 5px;
+        }
+        #caution .i {
+          width: 22px;
+          height: 22px;
+          margin-top: 3px;
+        }
+        #caution strong {
+          font-size: 17px;
+          margin: 0 0 3px;
+        }
+        #caution span {
+          font-size: 15px;
+          line-height: 1.52;
+          display: block;
+        }
+        .heroart {
+          width: min(80%, 295px);
+        }
+        .hero {
+          padding-bottom: 19px;
+        }
+        .subtitle {
+          margin-bottom: 18px;
+        }
+        .device button {
+          padding: 9px 2px;
+          font-size: 14px;
+        }
+        .heroFoot {
+          gap: 13px;
+          margin-top: 8px;
+        }
+        .privacy,
+        .demo {
+          font-size: 14px;
+          gap: 4px;
+        }
+        #keys {
+          gap: 8px;
+          margin-top: 20px;
+        }
+        #keyList {
+          gap: 8px;
+        }
+        #keyList button {
+          padding: 7px 11px;
+        }
+        .filterRow {
+          gap: 10px 6px;
+        }
+        #months,
+        #formats {
+          font-size: 14px;
+          padding-left: 12px;
+          padding-right: 29px;
+        }
+        .select:after {
+          right: 12px;
+        }
+        .filterRow .tick {
+          font-size: 14px;
+        }
+      }
+      @media (max-width: 390px) {
+        .actions {
+          gap: 10px;
+        }
+        .yellow {
+          padding: 11px 16px;
+          font-size: 16px;
+        }
+        .yellow .i {
+          width: 1.24em;
+          height: 1.24em;
+        }
+        .heroFoot {
+          gap: 9px;
+        }
+        .heroFoot .privacy .i {
+          display: none;
+        }
+        .demo .i {
+          width: 1.25em;
+          height: 1.25em;
+        }
+        .device button {
+          letter-spacing: -0.03em;
+        }
+      }
+      @media (max-width: 355px) {
+        .yellow {
+          padding: 11px 13px;
+          gap: 6px;
+        }
+        .actions {
+          gap: 8px;
+        }
+        .privacy {
+          font-size: 14px;
+        }
+        .demo {
+          font-size: 14px;
+        }
+        .device button:last-child {
+          flex: 0.85;
+        }
+        #caution strong {
+          font-size: 16px;
+        }
+        .heroFoot {
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 0 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      class="symbols"
+      aria-hidden="true"
+    >
+      <defs>
+        <symbol id="brand" viewBox="0 0 50 46">
+          <rect
+            x="3"
+            y="6"
+            width="34"
+            height="34"
+            rx="9"
+            fill="#a3a9ff"
+            transform="rotate(-14 20 23)"
+          />
+          <rect
+            x="10"
+            y="6"
+            width="36"
+            height="36"
+            rx="10"
+            fill="#5051f1"
+            transform="rotate(6 28 24)"
+          />
+          <path d="M14 32l9-15q1-2 3 0l6 9 3-3q1-1 2 1l5 10Z" fill="white" />
+          <path
+            d="M38 0c2 8 3 10 11 11q-9 2-11 11c-2-7-3-9-11-11Q36 10 38 0"
+            fill="#ffcf38"
+          />
+        </symbol>
+        <symbol id="foldericon" viewBox="0 0 24 24">
+          <path
+            d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-1.5l2-7A1.2 1.2 0 0 0 20.7 10H7a2 2 0 0 0-2 1.5L3 18Z"
+          />
+        </symbol>
+        <symbol id="play" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9.5" />
+          <path
+            d="M10 8.6 15.6 12 10 15.4Z"
+            fill="currentColor"
+            stroke-linejoin="round"
+            stroke-width="1.4"
+          />
+        </symbol>
+        <symbol id="safe" viewBox="0 0 24 24">
+          <path
+            d="M12 2 3.8 5v6c0 5.3 3.7 8.9 8.2 11 4.5-2.1 8.2-5.7 8.2-11V5Z"
+          />
+          <path d="m8.5 11.7 2.5 2.5 4.7-5" />
+        </symbol>
+        <symbol id="tip" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            d="M10.2 3a2.1 2.1 0 0 1 3.6 0l9 15.2a2 2 0 0 1-1.8 3H3a2 2 0 0 1-1.8-3Z"
+            stroke="none"
+          />
+          <path d="M12 8v5m0 4v.1" stroke="#fff" />
+        </symbol>
+        <symbol id="download" viewBox="0 0 24 24">
+          <path
+            d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"
+          />
+        </symbol>
+        <symbol id="plus" viewBox="0 0 24 24">
+          <path d="M5 12h14M12 5v14" />
+        </symbol>
+        <symbol id="close" viewBox="0 0 24 24">
+          <path d="m5 5 14 14M19 5 5 19" />
+        </symbol>
+        <symbol id="menu" viewBox="0 0 24 24">
+          <path d="M3 5h18M3 12h18M3 19h18" />
+        </symbol>
+        <symbol id="copy" viewBox="0 0 24 24">
+          <rect x="8" y="8" width="13" height="13" rx="3" />
+          <path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1" />
+        </symbol>
+        <symbol id="check" viewBox="0 0 24 24">
+          <path d="m4 12 5 5L20 6" />
+        </symbol>
+        <symbol id="prev" viewBox="0 0 24 24">
+          <path d="m15 5-7 7 7 7" />
+        </symbol>
+        <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+        <symbol id="image" viewBox="0 0 24 24">
+          <rect x="2.5" y="3" width="19" height="18" rx="4" />
+          <circle cx="8" cy="8" r="1.6" />
+          <path d="m21 15-4.5-4.4q-1-1-2 0L5 20" />
+        </symbol>
+        <symbol id="repeat" viewBox="0 0 24 24">
+          <path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" />
+        </symbol>
+        <symbol id="offline" viewBox="0 0 24 24">
+          <path
+            d="M8 17H7a5 5 0 1 1 0-10 6 6 0 0 1 11 2 4 4 0 0 1-1 8h-1M12 12v9m-3-3 3 3 3-3"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <header id="top">
+      <div class="bar wrap">
+        <a class="logo" href="#tool" aria-label="PicSalvage 首页"
+          ><svg aria-hidden="true"><use href="#brand" /></svg>PicSalvage</a
+        >
+        <nav id="nav">
+          <a class="active" href="#tool">图片提取</a
+          ><a href="#tutorial">使用教程</a><a href="#faq">常见问题</a>
+        </nav>
+        <div class="headEnd">
+          <button id="offlineBtn" class="offline" aria-label="下载离线版">
+            <svg class="i" aria-hidden="true"><use href="#download" /></svg
+            ><span>下载离线版</span>
+          </button>
+          <button
+            id="menuBtn"
+            class="mobileMenu square"
+            aria-label="导航菜单"
+            aria-controls="nav"
+            aria-expanded="false"
+          >
+            <svg class="i" aria-hidden="true"><use href="#menu" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="tool" aria-label="图片提取">
+        <input id="files" type="file" multiple hidden />
+        <input id="folder" type="file" webkitdirectory multiple hidden />
+        <div id="landing" class="hero">
+          <div class="intro">
+            <h1>找回误删的照片</h1>
+            <p class="subtitle">从缓存中提取残留的图片，处理后即可保存。</p>
+            <div class="actions">
+              <button class="pick yellow" data-choose>
+                <svg class="i" aria-hidden="true"><use href="#image" /></svg
+                >选择文件</button
+              ><button id="folderBtn" class="yellow folderPick">
+                <svg class="i" aria-hidden="true">
+                  <use href="#foldericon" /></svg
+                >选择文件夹
+              </button>
+            </div>
+            <div class="heroFoot">
+              <p class="privacy">
+                <svg class="i" aria-hidden="true"><use href="#safe" /></svg
+                >仅在本机处理，文件不会上传
+              </p>
+              <button id="demoBtn" class="demo">
+                <svg class="i" aria-hidden="true"><use href="#play" /></svg
+                >试用示例
+              </button>
+            </div>
+          </div>
+          <svg
+            class="heroart"
+            viewBox="0 0 610 444"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            fill="none"
+          >
+            <defs>
+              <path
+                id="shine"
+                d="M0-18C2-5 5-2 16 0 5 2 2 6 0 18-2 6-5 2-16 0-5-2-2-5 0-18Z"
+              />
+              <clipPath id="shot">
+                <rect width="151" height="122" rx="7" />
+              </clipPath>
+              <clipPath id="shot2">
+                <rect width="102" height="82" rx="5" />
+              </clipPath>
+            </defs>
+            <g fill="#9195ff">
+              <circle cx="147" cy="54" r="4" />
+              <circle cx="316" cy="38" r="3" />
+              <circle cx="13" cy="325" r="4" />
+              <circle cx="459" cy="391" r="5" />
+              <circle cx="111" cy="266" r="4" />
+              <circle cx="564" cy="157" r="4.5" />
+              <circle cx="380" cy="318" r="2.7" />
+              <circle cx="209" cy="401" r="4" />
+            </g>
+            <g transform="rotate(-22 306 230)">
+              <ellipse
+                cx="306"
+                cy="230"
+                rx="311"
+                ry="128"
+                stroke="#898DFF"
+                stroke-width="1.7"
+              />
+              <path
+                d="M-5 230C-5 301 134 358 306 358"
+                stroke="#b9baff"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-dasharray="5 11"
+              />
+              <circle fill="#b2b5ff" cx="586" cy="286" r="6" />
+              <circle cx="24" cy="177" r="5" fill="#fefeff" />
+            </g>
+            <g transform="translate(505 85) rotate(-24)">
+              <ellipse rx="61" ry="12.5" stroke="#ffce91" stroke-width="6" />
+              <circle r="35" fill="#ffb360" />
+              <path
+                d="M-35 6Q-17 32 16 8Q28-1 27-22A35 35 0 1 1-35 6"
+                fill="#ff866d"
+              />
+              <path
+                d="M-61 0C-61 17 61 17 61 0"
+                stroke="#ffe4a4"
+                stroke-width="6"
+                stroke-linecap="round"
+              />
+              <path
+                d="M-23-10q4-12 22-16"
+                stroke="#ffdf91"
+                stroke-width="6"
+                stroke-linecap="round"
+              />
+            </g>
+            <g fill="#fff">
+              <use href="#shine" transform="translate(76 110) scale(.62)" />
+              <use href="#shine" transform="translate(463 159) scale(.82)" />
+              <use href="#shine" transform="translate(390 56) scale(.53)" />
+              <use href="#shine" transform="translate(133 343) scale(1.14)" />
+              <use href="#shine" transform="translate(575 262) scale(.48)" />
+              <use href="#shine" transform="translate(211 72) scale(.6)" />
+            </g>
+            <g fill="#ffed70">
+              <use href="#shine" transform="translate(52 298)" />
+              <use href="#shine" transform="translate(162 105) scale(1.1)" />
+              <use href="#shine" transform="translate(517 213) scale(1.28)" />
+              <use href="#shine" transform="translate(281 401) scale(.6)" />
+            </g>
+            <g
+              class="float-photo"
+              transform="translate(455 252) rotate(14 58 50)"
+            >
+              <rect
+                x="-1"
+                y="5"
+                width="119"
+                height="109"
+                rx="9"
+                fill="#3843d2"
+              />
+              <rect width="118" height="108" rx="9" fill="#fff" />
+              <g transform="translate(8 8)" clip-path="url(#shot2)">
+                <path fill="#ffab9a" d="M0 0h102v82H0z" />
+                <path d="M0 33h102v20H0z" fill="#ffc47d" />
+                <circle cx="65" cy="43" r="22" fill="#fff4ab" />
+                <path fill="#fe825f" d="M0 50h102v32H0z" />
+                <path
+                  d="M47 55h36m-25 7h16m-9 6h6"
+                  stroke="#ffec96"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M0 47q23-4 42 24l32 12H0m70 0q16-22 35-24v25"
+                  fill="#974fa6"
+                />
+                <path
+                  d="M15 78q14-25 9-52m-12 36q4-14-4-23"
+                  stroke="#503881"
+                  stroke-width="4"
+                />
+                <path
+                  d="M24 26Q11 23 4 32q1-14 19-10Q13 11 6 12q10-6 20 8Q32 7 43 12l-12 9q14-5 18 8-8-5-18-3 10 8 5 18-2-9-11-16-7 4-8 12-4-7 7-14M8 40q-8-5-13-2 2-7 10-2-4-7-9-7 7-3 13 6 1-8 10-6l-7 8q9-1 10 7-6-5-14-4"
+                  fill="#503881"
+                />
+              </g>
+            </g>
+            <!-- The explorer -->
+            <g class="float-cat">
+              <g transform="rotate(-14 307 209)">
+                <path
+                  d="M356 323c29 29 63 9 58-17-6-27-25-19-22-44 1-11 9-17 19-22"
+                  stroke="#becaff"
+                  stroke-width="24"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M356 318c30 30 60 8 55-15-6-27-25-19-22-43 2-10 11-18 22-22"
+                  stroke="#fff"
+                  stroke-width="18"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M401 245l10-7"
+                  stroke="#ffab6e"
+                  stroke-width="22"
+                  stroke-linecap="round"
+                />
+                <rect
+                  x="259"
+                  y="200"
+                  width="131"
+                  height="112"
+                  rx="30"
+                  fill="#253983"
+                />
+                <rect
+                  x="282"
+                  y="210"
+                  width="111"
+                  height="85"
+                  rx="22"
+                  fill="#ff835b"
+                />
+                <path
+                  d="M370 241q25 6 49-11"
+                  stroke="#b5c6fa"
+                  stroke-width="42"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M366 236q28 8 54-14"
+                  stroke="#f9fcff"
+                  stroke-width="35"
+                  stroke-linecap="round"
+                />
+                <path d="M395 213l19 34" stroke="#ff9167" stroke-width="13" />
+                <g transform="rotate(-20 427 213)">
+                  <path
+                    d="M403 222q-3-17 6-30 9-9 14 4l13 1c26 1 29 31 10 41-10 5-27 5-38-4Z"
+                    fill="#c3d1ff"
+                  />
+                  <path
+                    d="M403 223q-1-20 6-31 8-8 13 3l1 8q10-11 23-4c14 8 9 26-3 29-18 6-29 2-40-5Z"
+                    fill="white"
+                  />
+                  <path
+                    d="M420 207q1-6 10-9"
+                    stroke="#d4e0ff"
+                    stroke-width="3.5"
+                    stroke-linecap="round"
+                  />
+                </g>
+                <path
+                  d="M302 316l-36 41"
+                  stroke="#b4c5f6"
+                  stroke-width="54"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M294 312l-34 39"
+                  stroke="white"
+                  stroke-width="42"
+                  stroke-linecap="round"
+                />
+                <path d="M251 323l38 31" stroke="#343f91" stroke-width="13" />
+                <path
+                  d="M276 359l-24-20c-10-8-27-2-29 8-4 15 27 42 47 41 12-1 21-18 6-29Z"
+                  fill="#bfceff"
+                />
+                <ellipse
+                  cx="248"
+                  cy="366"
+                  rx="30"
+                  ry="17"
+                  transform="rotate(34 248 366)"
+                  fill="#273679"
+                />
+                <path
+                  d="M241 357l-4 6m13-1-4 7m13-1-4 6"
+                  stroke="#8196e5"
+                  stroke-width="3.3"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M330 304q29 5 25 45"
+                  stroke="#a7baf6"
+                  stroke-width="56"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M333 301q28 6 18 43"
+                  stroke="#fff"
+                  stroke-width="43"
+                  stroke-linecap="round"
+                />
+                <path d="M327 338l53 5" stroke="#323f91" stroke-width="13" />
+                <rect
+                  x="319"
+                  y="345"
+                  width="64"
+                  height="41"
+                  rx="18"
+                  transform="rotate(10 351 365)"
+                  fill="#cfdbff"
+                />
+                <ellipse
+                  cx="348"
+                  cy="374"
+                  rx="31"
+                  ry="18"
+                  transform="rotate(10 348 374)"
+                  fill="#263778"
+                />
+                <path
+                  d="M338 368l-1 9m12-8-1 10m12-8-1 9"
+                  stroke="#8196e5"
+                  stroke-width="3.3"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M263 212q-13 15-9 71c4 72 120 71 121 5 0-58-23-78-23-78"
+                  fill="#bdccff"
+                />
+                <path
+                  d="M264 207q-21 22-12 81c9 47 85 45 99 3 8-24-9-79-18-85"
+                  fill="white"
+                />
+                <path
+                  d="M254 283q68 23 119-4l1 15q-53 25-117 5Z"
+                  fill="#7089d3"
+                />
+                <path d="M255 283q27 9 64 8l-3 16q-26 1-59-8Z" fill="#a3b9f4" />
+                <rect
+                  x="270"
+                  y="282"
+                  width="30"
+                  height="24"
+                  rx="6"
+                  fill="#2a3b82"
+                />
+                <rect
+                  x="276"
+                  y="287"
+                  width="18"
+                  height="13"
+                  rx="3"
+                  fill="#ffb04e"
+                />
+                <rect
+                  x="268"
+                  y="233"
+                  width="63"
+                  height="44"
+                  rx="11"
+                  fill="#9aafea"
+                />
+                <rect
+                  x="268"
+                  y="230"
+                  width="60"
+                  height="41"
+                  rx="10"
+                  fill="#ddecff"
+                />
+                <rect
+                  x="274"
+                  y="236"
+                  width="48"
+                  height="29"
+                  rx="7"
+                  fill="#2d418e"
+                />
+                <path
+                  d="M281 251h8l4-7 6 14 4-7h11"
+                  stroke="#64e3ef"
+                  stroke-width="3"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M340 248l10-1"
+                  stroke="#fa7e61"
+                  stroke-width="7"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M255 225q-15 9-40 0"
+                  stroke="#bcceff"
+                  stroke-width="43"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M256 220q-16 4-45-3"
+                  stroke="white"
+                  stroke-width="32"
+                  stroke-linecap="round"
+                />
+                <path d="M223 199l-7 43" stroke="#ff8655" stroke-width="14" />
+                <ellipse cx="306" cy="211" rx="69" ry="24" fill="#fb7554" />
+                <ellipse cx="306" cy="206" rx="69" ry="23" fill="#ffbe51" />
+                <!-- helmet, ears, headset -->
+                <path
+                  d="M215 104c-1-20-7-78 11-79 14 0 48 20 64 38l41 1c14-11 49-35 63-31 16 5 11 64 8 83Z"
+                  fill="#b8c6ff"
+                />
+                <path
+                  d="M214 104c-1-20-6-78 12-79 14 0 46 22 61 39l40-1c16-11 49-33 62-31 15 5 10 61 8 82Z"
+                  fill="white"
+                />
+                <path
+                  d="M227 92q-4-52 3-52t44 33M347 71q32-27 37-24 6 3 0 47"
+                  fill="#ffa68b"
+                />
+                <rect
+                  x="178"
+                  y="117"
+                  width="57"
+                  height="71"
+                  rx="28"
+                  fill="#27367e"
+                />
+                <rect
+                  x="178"
+                  y="125"
+                  width="39"
+                  height="56"
+                  rx="18"
+                  fill="#ffb752"
+                />
+                <path
+                  d="M191 148c0-63 49-103 114-103 73 0 117 40 117 105 0 59-52 70-111 70-67 0-120-11-120-72Z"
+                  fill="#c0d0ff"
+                />
+                <path
+                  d="M191 148c0-64 49-103 115-103 61 0 106 38 102 98-3 48-38 63-117 65-51 1-100-12-100-60Z"
+                  fill="white"
+                />
+                <path
+                  d="M200 146q0-69 93-69c76 0 100 32 100 72 0 49-47 59-99 59-61 0-94-17-94-62Z"
+                  fill="#9fb3f4"
+                />
+                <path
+                  d="M199 141c0-45 35-69 93-69 61 0 96 23 96 72 0 45-41 57-96 57-57 0-93-12-93-60Z"
+                  fill="#17285d"
+                />
+                <path
+                  d="M209 114q17-42 83-42 94 0 96 73-23-55-179-31Z"
+                  fill="#263d81"
+                />
+                <path
+                  d="M223 107q12-15 38-20"
+                  stroke="#5370bb"
+                  stroke-width="8"
+                  stroke-linecap="round"
+                />
+                <circle cx="277" cy="84" r="4" fill="#5370bb" />
+                <path
+                  d="M253 132v16m70-16v16"
+                  stroke="#75f5f1"
+                  stroke-width="14"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M275 151c2 15 24 15 27 0"
+                  stroke="#84f5f4"
+                  stroke-width="6.5"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M232 158h11m89 0h11"
+                  stroke="#ff95ab"
+                  stroke-width="8"
+                  stroke-linecap="round"
+                />
+                <rect
+                  x="391"
+                  y="112"
+                  width="43"
+                  height="77"
+                  rx="21"
+                  fill="#263778"
+                />
+                <rect
+                  x="398"
+                  y="118"
+                  width="39"
+                  height="65"
+                  rx="19"
+                  fill="#ff8d60"
+                />
+                <rect
+                  x="399"
+                  y="118"
+                  width="31"
+                  height="58"
+                  rx="15"
+                  fill="#ffbc59"
+                />
+                <path
+                  d="M419 136v22"
+                  stroke="#fff3ba"
+                  stroke-width="6"
+                  stroke-linecap="round"
+                />
+              </g>
+            </g>
+            <!-- photo in left paw -->
+            <g transform="translate(44 145) rotate(-13 86 80)">
+              <rect
+                x="-1"
+                y="6"
+                width="173"
+                height="160"
+                rx="13"
+                fill="#373dcc"
+              />
+              <rect width="173" height="160" rx="13" fill="#fff" />
+              <g transform="translate(11 11)" clip-path="url(#shot)">
+                <path fill="#78dafe" d="M0 0h151v122H0z" />
+                <circle cx="112" cy="32" r="20" fill="#fff198" />
+                <path
+                  d="M-7 29h79q0-10-16-11-7-20-27-8Q20 6 13 18-2 18-7 29M109 54h57V36q-19-5-24 5-19-5-22 6-9-1-11 7"
+                  fill="#fff"
+                />
+                <path
+                  d="M9 89l46-50q10-10 19 0l35 34 17-13q9-9 17 0l30 31"
+                  fill="#4862ce"
+                />
+                <path
+                  d="M38 57l18-19q8-9 18 1l17 17-19-4-9 10-9-11Z"
+                  fill="#f1faff"
+                />
+                <path d="M-8 60Q20 54 68 77l61 4 28 14H0Z" fill="#19ab90" />
+                <path
+                  d="M-4 78Q44 57 100 78q25-17 58-15v41H-4Z"
+                  fill="#88e166"
+                />
+                <path d="M-2 80h157v44H-2Z" fill="#13bed1" />
+                <path
+                  d="M0 80h99L37 91H0ZM151 95H93l58-12zm-63 8h38l-12 4H77Z"
+                  fill="#7cf0ed"
+                />
+                <path d="M0 99q49-1 92 24H0Z" fill="#187e88" />
+                <path
+                  d="M28 55L13 84h8l-12 20h40L36 84h7ZM51 75l-9 18h5l-9 16h28L56 93h5Z"
+                  fill="#145477"
+                />
+              </g>
+              <rect
+                x="75"
+                y="141"
+                width="23"
+                height="6"
+                rx="3"
+                fill="#d5dfff"
+              />
+              <path
+                d="M170 72q-21-6-22 7-7 5-4 12-5 12 16 18 30 3 29-20 0-14-19-17"
+                fill="#bdcdfa"
+              />
+              <path
+                d="M171 69q-21-6-25 7-7 6-4 13-5 12 16 15 23 4 25-15 1-16-12-20"
+                fill="#f8fbff"
+              />
+              <path
+                d="M146 77l11 1m-15 11l12 1"
+                stroke="#ceddff"
+                stroke-width="3.5"
+                stroke-linecap="round"
+              />
+            </g>
+            <g stroke="#ffee7e" stroke-linecap="round" stroke-width="6">
+              <path d="M12 156l14 4M25 126l14 14m15-34 3 19" />
+            </g>
+          </svg>
+        </div>
+        <aside id="caution" aria-label="防止缓存被覆盖">
+          <svg class="i" aria-hidden="true"><use href="#tip" /></svg>
+          <div>
+            <strong>此刻请勿清理手机！</strong
+            ><span
+              >暂停拍照、录像、删图和反复浏览相册。不要一键清理或清除相册数据。</span
+            >
+          </div>
+        </aside>
+        <section id="scan" class="scan" hidden aria-live="polite">
+          <div class="scanBody">
+            <div class="scanPic">
+              <svg class="i" aria-hidden="true"><use href="#foldericon" /></svg>
+            </div>
+            <h2 id="scanTitle">正在查找图片</h2>
+            <p id="scanSource" class="source"></p>
+            <div id="tracking">
+              <progress
+                id="progress"
+                max="100"
+                value="0"
+                aria-label="进度"
+              ></progress>
+              <div class="scanStats">
+                <span id="found">已找到 0 张图片</span><b id="percent">0%</b>
+              </div>
+            </div>
+            <div class="scanActions">
+              <button id="cancelScan" class="secondary">取消扫描</button
+              ><button class="mainBtn" id="retry" data-choose hidden>
+                重新选择文件
+              </button>
+            </div>
+          </div>
+        </section>
+        <section class="results" id="results" hidden>
+          <div class="resultsHead">
+            <div>
+              <h2 id="galleryTitle" tabindex="-1">找到的图片</h2>
+              <p id="info"></p>
+            </div>
+            <button id="reset" class="secondary">
+              <svg class="i" aria-hidden="true"><use href="#repeat" /></svg
+              >重新开始
+            </button>
+          </div>
+          <p id="warn" hidden></p>
+          <div class="filterRow">
+            <div
+              class="filters"
+              id="filters"
+              role="group"
+              aria-label="图片方向和类型"
+            >
+              <button data-filter="all" aria-pressed="true">全部</button
+              ><button data-filter="large">高清</button
+              ><button data-filter="wide">横图</button
+              ><button data-filter="tall">竖图</button
+              ><button data-filter="square">方图</button
+              ><button data-filter="hdr">HDR</button>
+            </div>
+            <label class="tick"
+              ><input type="checkbox" id="unique" checked />隐藏重复</label
+            >
+            <label class="select" hidden
+              ><select aria-label="按缓存文件的修改月份筛选" id="months">
+                <option value="">缓存月份</option>
+              </select></label
+            >
+            <label class="select"
+              ><select aria-label="文件格式" id="formats">
+                <option value="">全部格式</option>
+              </select></label
+            >
+          </div>
+          <div class="resultTools">
+            <button id="selectAll" class="textBtn">全选</button
+            ><span id="shown"></span
+            ><button id="clearAll" class="textBtn" hidden>清空选择</button>
+          </div>
+          <div id="grid" class="grid"></div>
+          <div id="pages"></div>
+          <div class="tray">
+            <div id="selStatus" role="status"></div>
+            <button id="exportBtn" class="mainBtn">
+              <svg class="i" aria-hidden="true"><use href="#download" /></svg
+              ><span>保存全部</span>
+            </button>
+          </div>
+        </section>
+      </section>
+      <section id="tutorial">
+        <div class="guideHead">
+          <h2>如何找到缓存文件？</h2>
+          <div class="device" role="group" aria-label="选择设备类型">
+            <button data-guide="0" aria-pressed="true">OPPO类 / 单文件</button
+            ><button data-guide="1" aria-pressed="false">小米类 / 多文件</button
+            ><button data-guide="2" aria-pressed="false">其他设备</button>
+          </div>
+        </div>
+        <div id="steps" aria-label="点击各步骤查看详情">
+          <button class="step" data-step="0">
+            <span class="stepNo">1</span
+            ><span class="plus"
+              ><svg class="i" aria-hidden="true"><use href="#plus" /></svg
+            ></span>
+            <span class="illustration">
+              <svg viewBox="0 0 250 156" fill="none" aria-hidden="true">
+                <ellipse cx="125" cy="136" rx="75" ry="7" fill="#d9dbff" />
+                <path
+                  fill="#9c95ff"
+                  d="M54 50q1 11 11 12-10 2-11 12-1-10-11-12 10-1 11-12M195 16q0 13 13 15-13 0-13 14-2-14-14-14 12-1 14-15"
+                />
+                <circle cx="65" cy="108" r="4" fill="#8283f9" />
+                <g transform="rotate(-12 110 77)">
+                  <rect
+                    x="77"
+                    y="9"
+                    width="70"
+                    height="123"
+                    rx="13"
+                    fill="#293170"
+                  />
+                  <rect
+                    x="82"
+                    y="14"
+                    width="60"
+                    height="112"
+                    rx="9"
+                    fill="#fcfbff"
+                  />
+                  <rect
+                    x="101"
+                    y="14"
+                    width="23"
+                    height="5"
+                    rx="2.5"
+                    fill="#293170"
+                  />
+                  <rect
+                    x="89"
+                    y="27"
+                    width="45"
+                    height="6"
+                    rx="3"
+                    fill="#a1aaff"
+                  />
+                  <rect
+                    x="89"
+                    y="42"
+                    width="12"
+                    height="12"
+                    rx="3"
+                    fill="#ffad59"
+                  />
+                  <rect
+                    x="89"
+                    y="63"
+                    width="12"
+                    height="12"
+                    rx="3"
+                    fill="#64d8bd"
+                  />
+                  <rect
+                    x="89"
+                    y="84"
+                    width="12"
+                    height="12"
+                    rx="3"
+                    fill="#a89af9"
+                  />
+                  <path
+                    d="M107 48h20m-20 21h20m-20 21h20"
+                    stroke="#c7d1fc"
+                    stroke-width="5"
+                    stroke-linecap="round"
+                  />
+                </g>
+                <g transform="rotate(8 151 97)">
+                  <path
+                    d="M102 126V65q0-9 9-9h25l10 11h47q8 0 8 8v47q0 10-9 10h-82Z"
+                    fill="#383dc4"
+                  />
+                  <rect
+                    x="110"
+                    y="72"
+                    width="81"
+                    height="51"
+                    rx="6"
+                    fill="#fff"
+                  />
+                  <path
+                    d="M102 129l-6-40q-1-8 8-8h35l10-5h49q9 0 8 10l-5 39q-1 8-10 8h-81q-7 0-8-4"
+                    fill="#6066f8"
+                  />
+                  <path
+                    d="M167 118h19"
+                    stroke="#b1c2ff"
+                    stroke-width="5"
+                    stroke-linecap="round"
+                  />
+                </g></svg
+            ></span>
+            <strong>搜索缓存文件</strong
+            ><span class="stepSub">关键词：screennailcache</span>
+          </button>
+          <button class="step" data-step="1">
+            <span class="stepNo">2</span
+            ><span class="plus"
+              ><svg class="i" aria-hidden="true"><use href="#plus" /></svg
+            ></span>
+            <span class="illustration">
+              <svg viewBox="0 0 250 156" fill="none" aria-hidden="true">
+                <ellipse cx="128" cy="136" rx="77" ry="7" fill="#ffe2be" />
+                <path
+                  d="M60 52l-13-6m24-5-8-15m23 12V24"
+                  stroke="#ff9557"
+                  stroke-width="5"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M56 105q2 11 12 13-10 1-12 13-1-12-11-13 10-2 11-13M203 45q0 9 8 9-8 1-8 10-2-9-10-10 8-1 10-9"
+                  fill="#ffa351"
+                />
+                <g transform="rotate(-10 124 85)">
+                  <rect
+                    x="72"
+                    y="46"
+                    width="100"
+                    height="86"
+                    rx="10"
+                    fill="#fd9e50"
+                  />
+                  <rect
+                    x="77"
+                    y="51"
+                    width="89"
+                    height="76"
+                    rx="7"
+                    fill="#ffd170"
+                  />
+                  <path
+                    d="M85 72h38M85 82h29"
+                    stroke="#ffefb1"
+                    stroke-width="5"
+                    stroke-linecap="round"
+                  />
+                </g>
+                <g transform="rotate(9 146 74)">
+                  <path
+                    d="M103 28q0-10 10-10h52l24 24v72q0 11-11 11h-64q-11 0-11-11Z"
+                    fill="#ffb770"
+                  />
+                  <path
+                    d="M103 23q0-10 10-10h52l24 24v72q0 11-11 11h-64q-11 0-11-11Z"
+                    fill="white"
+                  />
+                  <path d="M164 13v15q0 10 10 10h15Z" fill="#ffd7b4" />
+                  <path
+                    d="M116 89h48m-48 11h27"
+                    stroke="#ffd4b0"
+                    stroke-width="6"
+                    stroke-linecap="round"
+                  />
+                  <rect
+                    x="93"
+                    y="38"
+                    width="80"
+                    height="38"
+                    rx="10"
+                    fill="#fc7d45"
+                  />
+                  <text
+                    x="133"
+                    y="66"
+                    text-anchor="middle"
+                    font-family="Consolas,monospace"
+                    font-size="31"
+                    font-weight="bold"
+                    fill="white"
+                  >
+                    .0
+                  </text>
+                </g>
+              </svg></span
+            >
+            <strong>复制缓存文件</strong
+            ><span class="stepSub">screennailcache.0</span>
+          </button>
+          <button class="step" data-step="2">
+            <span class="stepNo">3</span
+            ><span class="plus"
+              ><svg class="i" aria-hidden="true"><use href="#plus" /></svg
+            ></span>
+            <span class="illustration">
+              <svg viewBox="0 0 250 156" fill="none" aria-hidden="true">
+                <ellipse cx="124" cy="136" rx="74" ry="7" fill="#c3eedf" />
+                <path
+                  d="M49 51q0 10 10 12-10 0-10 12-1-11-11-12 10-2 11-12M184 15q2 10 13 13-11 0-13 13-1-13-13-13 12-3 13-13"
+                  fill="#4ccda6"
+                />
+                <circle cx="201" cy="50" r="4" fill="#43cbaa" />
+                <circle cx="63" cy="108" r="4" fill="#63dbb8" />
+                <rect
+                  x="83"
+                  y="32"
+                  width="110"
+                  height="92"
+                  rx="9"
+                  transform="rotate(10 138 78)"
+                  fill="#58d7b9"
+                />
+                <g transform="rotate(-9 120 71)">
+                  <rect
+                    x="65"
+                    y="22"
+                    width="113"
+                    height="102"
+                    rx="10"
+                    fill="white"
+                  />
+                  <rect
+                    x="73"
+                    y="30"
+                    width="97"
+                    height="77"
+                    rx="5"
+                    fill="#79ddd8"
+                  />
+                  <circle cx="144" cy="52" r="13" fill="#fff39f" />
+                  <path
+                    d="M73 72q36-26 62 0l35-11v41q0 5-5 5H78q-5 0-5-5Z"
+                    fill="#34bb9a"
+                  />
+                  <path
+                    d="M73 92q44 2 67-16 17-12 30-9v35q0 5-5 5H78q-5 0-5-5Z"
+                    fill="#0c867d"
+                  />
+                  <path d="M79 48q4-6 10-5 11-11 19 1 7 0 8 5" fill="#fff" />
+                </g>
+                <path
+                  d="M152 78l53 18-23 10 19 21-13 11-18-22-15 18Z"
+                  fill="#242d61"
+                  stroke="white"
+                  stroke-width="4"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M141 65l-8-11m0 21-13-2m36-11 4-11"
+                  stroke="#fff"
+                  stroke-width="5"
+                  stroke-linecap="round"
+                /></svg
+            ></span>
+            <strong>选择文件，保存图片</strong
+            ><span class="stepSub">回到本页，选中想要的照片</span>
+          </button>
+        </div>
+        <div id="pathBar">
+          <div>
+            <strong>相册缓存目录</strong
+            ><code id="dir"
+              >Android/data/com.coloros.gallery3d/files/blob cache/</code
+            >
+          </div>
+          <button class="textBtn" id="copyBtn">
+            <svg class="i" aria-hidden="true"><use href="#copy" /></svg>复制路径
+          </button>
+        </div>
+        <div id="keys">
+          <strong>搜索关键词</strong>
+          <div id="keyList"></div>
+        </div>
+        <p id="context"></p>
+        <div
+          id="moreDevices"
+          role="group"
+          aria-label="安卓相册缓存路径"
+          hidden
+        ></div>
+      </section>
+      <section id="faq">
+        <h2>常见问题</h2>
+        <details>
+          <summary>
+            清空了「最近删除」，还能找回照片吗？<svg
+              class="i"
+              aria-hidden="true"
+            >
+              <use href="#plus" />
+            </svg>
+          </summary>
+          <p>有机会。相册里可能还留着预览图。先复制缓存，再用本页扫描。</p>
+        </details>
+        <details>
+          <summary>
+            打不开 Android/data 怎么办？<svg class="i" aria-hidden="true">
+              <use href="#plus" />
+            </svg>
+          </summary>
+          <p>
+            Android 11 起，部分目录有访问限制。用 MT
+            管理器把能读取的缓存复制到「下载」文件夹或电脑，再来选文件。
+          </p>
+        </details>
+        <details>
+          <summary>
+            小米的 .0 文件要逐个改名吗？<svg class="i" aria-hidden="true">
+              <use href="#plus" />
+            </svg>
+          </summary>
+          <p>
+            不用。点「选择文件夹」，选中
+            full_size，保存时会自动补上图片后缀。手机上也可以用「选择文件」分批多选。
+          </p>
+        </details>
+        <details>
+          <summary>
+            支持哪些图片？<svg class="i" aria-hidden="true">
+              <use href="#plus" />
+            </svg>
+          </summary>
+          <p>
+            支持 JPEG、PNG、WebP 和 GIF。优先选 .0 或 .1 数据文件，识别到配对的
+            HDR 增益图时会一起保存。
+          </p>
+        </details>
+        <details>
+          <summary>
+            找回的是原图吗？<svg class="i" aria-hidden="true">
+              <use href="#plus" />
+            </svg>
+          </summary>
+          <p>
+            通常是相册预览图，保存时不会重新压缩。想找大图，可以点「高清」筛选长边至少
+            1440 像素的图片。
+          </p>
+        </details>
+        <details>
+          <summary>
+            「缓存月份」指什么？<svg class="i" aria-hidden="true">
+              <use href="#plus" />
+            </svg>
+          </summary>
+          <p>按缓存文件的最后修改时间筛选。复制文件时，这个时间可能变化。</p>
+        </details>
+        <details>
+          <summary>
+            图片太多，如何批量保存？<svg class="i" aria-hidden="true">
+              <use href="#plus" />
+            </svg>
+          </summary>
+          <p>
+            勾选照片后点「保存所选」，也可以直接「保存全部」。大批量图片可分包下载，解压
+            ZIP 即可查看。
+          </p>
+        </details>
+        <details>
+          <summary>
+            照片会上传吗？<svg class="i" aria-hidden="true">
+              <use href="#plus" />
+            </svg>
+          </summary>
+          <p>
+            不会。浏览器提示的「上传」是让网页读取所选文件夹。图片只在本机处理，点「下载离线版」还可以断网使用。
+          </p>
+        </details>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap"><span>PicSalvage</span><a href="#top">回到顶部</a></div>
+    </footer>
+    <div id="drop" hidden>
+      <div>
+        <svg class="i" aria-hidden="true"><use href="#foldericon" /></svg
+        >松开即可扫描图片
+      </div>
+    </div>
+    <dialog id="guideDialog" aria-labelledby="stepTitle">
+      <button class="square dismiss" data-close aria-label="关闭">
+        <svg class="i" aria-hidden="true"><use href="#close" /></svg>
+      </button>
+      <div class="illustration" id="guideArt"></div>
+      <div class="guideText">
+        <h2 id="stepTitle"></h2>
+        <div id="stepContent"></div>
+        <div class="between">
+          <button class="secondary" id="backStep">上一步</button
+          ><button class="mainBtn" id="nextStep">下一步</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="viewer" aria-label="预览图片">
+      <div class="viewHeader">
+        <span id="viewCount"></span
+        ><button class="square" data-close aria-label="关闭预览">
+          <svg class="i" aria-hidden="true"><use href="#close" /></svg>
+        </button>
+      </div>
+      <div class="stage">
+        <img id="photo" alt="提取的图片" /><span id="failView" hidden
+          >无法预览，仍可尝试保存</span
+        >
+        <button class="square previous" aria-label="上一张">
+          <svg class="i" aria-hidden="true"><use href="#prev" /></svg></button
+        ><button class="square next" aria-label="下一张">
+          <svg class="i" aria-hidden="true"><use href="#next" /></svg>
+        </button>
+      </div>
+      <div class="viewBottom">
+        <div>
+          <b id="viewMeta"></b>
+          <p id="viewSource"></p>
+        </div>
+        <label class="tick"><input type="checkbox" id="viewPick" />选中</label
+        ><button class="mainBtn" id="single">
+          <svg class="i" aria-hidden="true"><use href="#download" /></svg
+          >保存图片
+        </button>
+      </div>
+    </dialog>
+    <dialog id="pack" aria-labelledby="packHeading">
+      <div class="packBody">
+        <button class="square dismiss" data-close aria-label="关闭">
+          <svg class="i" aria-hidden="true"><use href="#close" /></svg>
+        </button>
+        <h2 id="packHeading">保存图片</h2>
+        <p id="packInfo"></p>
+        <div id="packChoices"></div>
+        <progress
+          id="packProgress"
+          max="100"
+          value="0"
+          hidden
+          aria-label="打包进度"
+        ></progress>
+        <p id="packStatus" role="status"></p>
+        <div id="packActions"></div>
+      </div>
+    </dialog>
+    <dialog id="confirm" aria-labelledby="ask">
+      <div class="packBody">
+        <h2 id="ask">重新开始？</h2>
+        <p>当前预览和选择会清空。已保存的图片和缓存文件不会受到影响。</p>
+        <div class="between">
+          <button class="secondary" data-close>继续查看</button
+          ><button class="mainBtn" id="startOver">清空并返回首页</button>
+        </div>
+      </div>
+    </dialog>
+    <div id="notice" role="status"></div>
+    <noscript
+      >请在浏览器中启用 JavaScript，或使用支持 JavaScript
+      的浏览器打开。</noscript
+    >
+    <script id="engine" type="text/plain">
+      // PicSalvage dedicated Worker. Only slices of the supplied files are read.
+      // Positions in the parsers are relative to the current window, ends exclusive.
+      "use strict";
+      const PAGE = 4 * 1024 * 1024, MAX_IMAGE = 64 * 1024 * 1024, MAX_ITEMS = 50000;
+      const SHORT = Symbol("more bytes needed"), BAD = Symbol("invalid structure");
+      const requireBytes = (b, end) => { if (end > b.length) throw SHORT; };
+      const check = ok => { if (!ok) throw BAD; };
+      const be16 = (b, p) => b[p] * 256 + b[p+1];
+      const le16 = (b, p) => b[p] + b[p+1] * 256;
+      const le24 = (b, p) => le16(b, p) + b[p+2] * 65536;
+      const le32 = (b, p) => le24(b, p) + b[p+3] * 16777216;
+      const be32 = (b, p) => be16(b, p) * 65536 + be16(b, p+2);
+      function is(b, p, text) {
+        for (let i = 0; i < text.length; i++) if (b[p+i] !== text.charCodeAt(i)) return false;
+        return true;
+      }
+
+      // MPF offsets refer to the beginning of the TIFF header in APP2.
+      function mpIndex(b, t, end) {
+        if (t + 8 > end) return;
+        const little = is(b, t, "II*\0");
+        if (!little && !is(b, t, "MM\0*")) return;
+        const u16 = little ? le16 : be16, u32 = little ? le32 : be32;
+        let pos = t + u32(b, t+4);
+        if (pos < t+8 || pos+2 > end) return;
+        const n = u16(b, pos);
+        pos += 2;
+        if (pos + 12*n > end) return;
+        let two = false, entry = 0;
+        for (let i=0; i<n; i++, pos+=12) {
+          const tag = u16(b, pos), type = u16(b, pos+2), count = u32(b, pos+4), value = u32(b, pos+8);
+          if (tag === 0xb001 && type === 4 && count === 1 && value === 2) two = true;
+          if (tag === 0xb002 && type === 7 && count === 32) entry = t + value;
+        }
+        if (two && entry >= t+8 && entry+32 <= end && u32(b, entry+8) === 0) {
+          return {size: u32(b, entry+4), secondSize: u32(b, entry+20), second: t + u32(b, entry+24)};
+        }
+      }
+
+      // Inspect only IFD0 in this APP1 segment. An EXIF thumbnail can have a
+      // different orientation, and broken metadata must not invalidate the JPEG.
+      function exifOrientation(b, t, end) {
+        if (t+8 > end) return 0;
+        const little = is(b, t, "II*\0");
+        if (!little && !is(b, t, "MM\0*")) return 0;
+        const u16 = little ? le16 : be16, u32 = little ? le32 : be32;
+        let p = t + u32(b, t+4);
+        if (p < t+8 || p+2 > end) return 0;
+        const count = u16(b, p);
+        p += 2;
+        if (p+12*count > end) return 0;
+        for (let i=0; i<count; i++, p+=12) {
+          if (u16(b,p) === 0x112 && u16(b,p+2) === 3 && u32(b,p+4) === 1) {
+            const value = u16(b,p+8);
+            return value >= 1 && value <= 8 ? value : 0;
+          }
+        }
+        return 0;
+      }
+
+      const xmpID = "http://ns.adobe.com/xap/1.0/\0", utf8 = new TextDecoder();
+      function jpegFrame(b, start) {
+        let p = start + 2, width = 0, height = 0, orientation = 0, scanned = false, xmp = "", mp;
+        check(is(b, start, "\xff\xd8"));
+        for (;;) {
+          requireBytes(b, p+2);
+          check(b[p++] === 255);
+          const tag = b[p];
+          if (tag === 255) continue; // marker fill byte
+          p++;
+          if (tag === 0xd9) {
+            check(width && height && scanned);
+            if (orientation >= 5) [width, height] = [height, width];
+            return {width, height, end: p, xmp, mp};
+          }
+          check(tag > 1 && (tag < 0xd0 || tag > 0xd8));
+          requireBytes(b, p+2);
+          const size = be16(b, p), a = p + 2;
+          check(size >= 2);
+          p += size;
+          requireBytes(b, p);
+          if (tag >= 0xc0 && tag <= 0xcf && tag !== 0xc4 && tag !== 0xc8 && tag !== 0xcc) {
+            check(!width && size >= 11 && size === 8 + 3*b[a+5]);
+            width = be16(b, a+3);
+            height = be16(b, a+1);
+          } else if (tag === 0xe1 && !orientation && p-a >= 6 && is(b, a, "Exif\0\0")) {
+            orientation = exifOrientation(b, a+6, p);
+          } else if (tag === 0xe1 && p-a >= xmpID.length && is(b, a, xmpID)) {
+            xmp = utf8.decode(b.subarray(a+xmpID.length, p));
+          } else if (tag === 0xe2 && p-a >= 4 && is(b, a, "MPF\0")) {
+            mp = mpIndex(b, a+4, p);
+          } else if (tag === 0xda) {
+            check(width && height && size >= 8 && size === 6 + 2*b[a]);
+            const scan = p;
+            for (;;) {
+              p = b.indexOf(255, p);
+              if (p < 0 || p+1 >= b.length) throw SHORT;
+              const next = b[p+1];
+              if (next === 0 || (next >= 0xd0 && next <= 0xd7)) p += 2;
+              else if (next === 255) p++;
+              else break;
+            }
+            check(p > scan);
+            scanned = true; // Can be followed by tables and another progressive scan.
+          }
+        }
+      }
+
+      function jpeg(b, start, available) {
+        const {width, height, end, xmp, mp} = jpegFrame(b, start);
+        const item = {width, height, end, format: "JPEG", hdr: false};
+        // Never join arbitrary adjacent JPEGs. Keep the original pair byte for byte
+        // when the primary's XMP, both MP entries and the second XMP agree.
+        if (!xmp.includes("hdrgm:") && !xmp.includes("GainMap")) return item;
+        item.unpaired = true;
+        if (!mp || mp.size !== end-start || mp.second !== end || !mp.secondSize ||
+            !/Item:Semantic\s*=\s*["']Primary["']/.test(xmp)) return item;
+        const tags = (xmp.match(/<[^<>]+>/g) || []).filter(s => /Item:Semantic\s*=\s*["']GainMap["']/.test(s));
+        const length = tags.length === 1 && /Item:Length\s*=\s*["']([0-9]{1,10})["']/.exec(tags[0]);
+        if (!length || +length[1] !== mp.secondSize || end + mp.secondSize > available ||
+            mp.size + mp.secondSize > MAX_IMAGE) return item;
+        requireBytes(b, end + mp.secondSize);
+        try {
+          const aux = jpegFrame(b.subarray(0, end+mp.secondSize), end);
+          if (aux.end === end + mp.secondSize && aux.xmp.includes("hdrgm:")) {
+            item.hdr = true;
+            item.unpaired = false;
+            item.end = aux.end;
+          }
+        } catch (e) {
+          if (e !== SHORT && e !== BAD) throw e;
+        }
+        return item;
+      }
+
+      const crcTable = Uint32Array.from({length: 256}, (_, v) => {
+        for (let i = 0; i < 8; i++) v = (v >>> 1) ^ ((v & 1) ? 0xedb88320 : 0);
+        return v;
+      });
+      function crc32(b, a, end) {
+        let c = 0xffffffff;
+        for (let i=a; i<end; i++) c = (c >>> 8) ^ crcTable[(c ^ b[i]) & 255];
+        return (c ^ 0xffffffff) >>> 0;
+      }
+      function png(b, start) {
+        let p = start+8, width = 0, height = 0, imageData = false;
+        for (;;) {
+          requireBytes(b, p+12);
+          const n = be32(b, p), data = p+8, end = data+n;
+          check(n <= 0x7fffffff);
+          if (!width) {
+            check(is(b, p+4, "IHDR") && n === 13);
+            requireBytes(b, end+4);
+            width = be32(b, data);
+            height = be32(b, data+4);
+            check(width && height && !b[data+10] && !b[data+11] && b[data+12] <= 1);
+          } else {
+            check(!is(b, p+4, "IHDR"));
+          }
+          requireBytes(b, end+4);
+          check(crc32(b, p+4, end) === be32(b, end));
+          if (is(b, p+4, "IDAT") && n) imageData = true;
+          if (is(b, p+4, "IEND")) {
+            check(n === 0 && imageData);
+            return {width, height, end: end+4, format: "PNG", hdr: false};
+          }
+          p = end+4;
+        }
+      }
+
+      function gif(b, start) {
+        requireBytes(b, start+13);
+        const width = le16(b, start+6), height = le16(b, start+8);
+        check(width && height);
+        const palette = flags => (flags & 128) ? (6 << (flags & 7)) : 0;
+        let p = start + 13 + palette(b[start+10]), image = false;
+        for (;;) {
+          requireBytes(b, p+1);
+          const tag = b[p++];
+          if (tag === 0x3b) {
+            check(image);
+            return {width, height, end: p, format: "GIF", hdr: false};
+          }
+          if (tag === 0x2c) {
+            requireBytes(b, p+9);
+            const w = le16(b, p+4), h = le16(b, p+6);
+            check(w && h && le16(b,p)+w <= width && le16(b,p+2)+h <= height);
+            p += 9 + palette(b[p+8]);
+            requireBytes(b, p+2);
+            check(b[p] >= 2 && b[p] <= 8 && b[p+1] > 0);
+            p++;
+            image = true;
+          } else {
+            check(tag === 0x21);
+            p++; // extension label
+          }
+          for (;;) {
+            requireBytes(b, p+1);
+            const n = b[p++];
+            if (!n) break;
+            p += n;
+          }
+        }
+      }
+
+      function webpFrame(b, p, end) {
+        let width, height;
+        for (; p+8 <= end;) {
+          const n = le32(b, p+4), a = p+8, next = a+n+(n & 1);
+          check(next <= end);
+          if (is(b, p, "VP8 ")) {
+            check(!width && n >= 10 && !(b[a] & 1) && is(b, a+3, "\x9d\x01\x2a"));
+            width = le16(b, a+6) & 0x3fff;
+            height = le16(b, a+8) & 0x3fff;
+          } else if (is(b, p, "VP8L")) {
+            check(!width && n >= 5 && b[a] === 47 && !(b[a+4] & 0xe0));
+            const info = le32(b, a+1);
+            width = 1 + (info & 0x3fff);
+            height = 1 + ((info >>> 14) & 0x3fff);
+          }
+          p = next;
+        }
+        check(p === end && width && height);
+        return {width, height};
+      }
+      function webp(b, start) {
+        const end = start+8+le32(b, start+4);
+        let p = start+12;
+        check(end >= p+14);
+        requireBytes(b, end);
+        let width, height;
+        if (is(b,p,"VP8X")) {
+          check(end >= p+18 && le32(b,p+4) === 10);
+          width = le24(b,p+12)+1;
+          height = le24(b,p+15)+1;
+          const animated = b[p+8] & 2;
+          p += 18;
+          if (animated) {
+            let frames = 0, anim = false;
+            while (p+8 <= end) {
+              const a = p+8, n = le32(b,p+4), next = a+n+(n & 1);
+              check(next <= end);
+              if (is(b,p,"ANIM")) anim = n === 6;
+              if (is(b,p,"ANMF")) {
+                check(anim && n >= 16);
+                const frame = webpFrame(b, a+16, a+n);
+                check(frame.width === 1+le24(b,a+6) && frame.height === 1+le24(b,a+9) &&
+                      2*le24(b,a)+frame.width <= width && 2*le24(b,a+3)+frame.height <= height);
+                frames++;
+              }
+              p = next;
+            }
+            check(p === end && frames);
+          } else {
+            const frame = webpFrame(b, p, end);
+            check(frame.width === width && frame.height === height);
+          }
+        } else {
+          check(is(b,p,"VP8 ") || is(b,p,"VP8L"));
+          ({width, height} = webpFrame(b, p, end));
+        }
+        return {width, height, end, format: "WebP", hdr: false};
+      }
+
+      function signature(b, p) {
+        switch (b[p]) {
+          case 255: if (b[p+1] === 216 && b[p+2] === 255) return jpeg; break;
+          case 137: if (is(b,p,"\x89PNG\r\n\x1a\n")) return png; break;
+          case 82: if (is(b,p,"RIFF") && is(b,p+8,"WEBP")) return webp; break;
+          case 71: if (is(b,p,"GIF89a") || is(b,p,"GIF87a")) return gif; break;
+        }
+      }
+
+      async function read(file, a, z) {
+        const data = new Uint8Array(await file.slice(a, z).arrayBuffer());
+        if (data.length !== z-a) throw new Error("short read");
+        return data;
+      }
+      function makeDeduper(files) {
+        const seen = new Map();
+        const subtle = self.crypto && self.crypto.subtle;
+        return async (bytes, fileIndex, start) => {
+          if (subtle) {
+            const digest = new Uint8Array(await subtle.digest("SHA-256", bytes));
+            const hash = Array.from(digest, x => x.toString(16).padStart(2, "0")).join("");
+            const duplicate = seen.has(hash);
+            seen.set(hash, true);
+            return {hash, duplicate};
+          }
+          // In browsers without Web Crypto, CRC is only a lookup key. Verify equal
+          // candidates directly against the first file before marking duplicates.
+          const key = "bytes-" + bytes.length + "-" + crc32(bytes, 0, bytes.length).toString(16);
+          const bucket = seen.get(key) || [];
+          candidates: for (const old of bucket) {
+            for (let i = 0; i < bytes.length; i += PAGE) {
+              const part = await read(files[old.fileIndex], old.start+i, old.start+Math.min(bytes.length, i+PAGE));
+              for (let j=0; j<part.length; j++) if (part[j] !== bytes[i+j]) continue candidates;
+            }
+            return {hash: old.hash, duplicate: true};
+          }
+          const hash = key + "-" + bucket.length;
+          bucket.push({fileIndex, start, hash});
+          seen.set(key, bucket);
+          return {hash, duplicate: false};
+        };
+      }
+
+      async function scan(files) {
+        if (!Array.isArray(files) || !files.length || files.some(f => !f || !Number.isSafeInteger(f.size) || f.size < 0 || typeof f.slice !== "function")) {
+          self.postMessage({type: "error", message: "请先选择本地缓存文件。"});
+          return;
+        }
+        const total = files.reduce((sum, file) => sum+file.size, 0);
+        if (!total || !Number.isSafeInteger(total)) {
+          self.postMessage({type: "error", message: total ? "文件总量过大，请分批扫描。" : "所选文件为空，请选择有内容的文件。"});
+          return;
+        }
+        const dedupe = makeDeduper(files), warnings = [];
+        let batch = [], complete = 0, skipped = 0, found = 0, large = 0, unmatched = 0, failed = 0;
+        let last = -Infinity, fileIndex = 0;
+        function flush() {
+          if (batch.length) self.postMessage({type: "batch", items: batch});
+          batch = [];
+        }
+        function progress(position, force = false) {
+          const now = performance.now();
+          if (!force && now-last < 100) return;
+          last = now;
+          flush();
+          self.postMessage({type: "progress", loaded: complete+position, total, found, fileIndex});
+        }
+        for (const file of files) {
+          let base = 0, b = new Uint8Array(0), p = 0;
+          // Carry a split signature (at most 11 bytes) or an unfinished image into
+          // the next window. A large image grows its own window geometrically.
+          async function extend() {
+            const keep = b.length-p, oldEnd = base+b.length;
+            base += p;
+            const size = Math.min(file.size-base, MAX_IMAGE, Math.max(PAGE, keep*2));
+            const tail = await read(file, oldEnd, base+size);
+            if (keep) {
+              const next = new Uint8Array(size);
+              next.set(b.subarray(p));
+              next.set(tail, keep);
+              b = next;
+            } else b = tail;
+            p = 0;
+          }
+          progress(0);
+          try {
+            while (base+p < file.size) {
+              if (b.length-p < 12 && base+b.length < file.size) await extend();
+              const lastStart = base+b.length === file.size ? b.length-1 : b.length-12;
+              let parse;
+              while (p <= lastStart && !(parse = signature(b,p))) p++;
+              progress(base+p);
+              if (!parse) continue;
+              let item;
+              try {
+                item = parse(b,p,file.size-base);
+              } catch (e) {
+                if (e === SHORT && base+b.length < file.size && b.length-p < MAX_IMAGE) {
+                  await extend();
+                  continue;
+                }
+                if (e !== SHORT && e !== BAD) throw e;
+                if (e === SHORT && b.length-p >= MAX_IMAGE) large++;
+                skipped++;
+                p++; // a damaged record must not hide the next intact image
+                continue;
+              }
+              if (item.width * item.height > 100000000) {
+                large++;
+                skipped++;
+                p = item.end;
+                continue;
+              }
+              if (item.unpaired) unmatched++;
+              delete item.unpaired;
+              const start = base+p;
+              const identity = await dedupe(b.subarray(p,item.end), fileIndex, start);
+              batch.push({...item, fileIndex, start, end:base+item.end, ...identity});
+              p = item.end;
+              found++;
+              if (batch.length >= 64 || found === 1) flush();
+              if (found === MAX_ITEMS) break;
+            }
+          } catch (e) {
+            failed++;
+          }
+          progress(base+p, fileIndex===files.length-1||found===MAX_ITEMS);
+          if (found === MAX_ITEMS) {
+            warnings.push("已达到单次 50,000 张上限，后续内容未扫描。请分批处理。");
+            break;
+          }
+          complete += file.size;
+          fileIndex++;
+        }
+        flush();
+        if (failed && !found) {
+          self.postMessage({type: "error", message: "未能完整读取文件，请确认本地副本可读且未被移动，再重新选择。"});
+          return;
+        }
+        if (failed) warnings.push(failed+" 个文件未能完整读取，请重新选择本地副本。");
+        if (large) warnings.push(large+" 个候选超出单图 64 MiB 或 1 亿像素的限制，已跳过。");
+        if (unmatched) warnings.push(unmatched+" 个 JPEG 含未配对的 HDR 标记，已按独立图像保留。");
+        self.postMessage({type: "done", skipped, warnings});
+      }
+
+      self.onmessage = event => scan(event.data && event.data.files).catch(() => {
+        self.postMessage({type: "error", message: "扫描中断。请尝试分批选择较小的本地文件。"});
+      });
+    </script>
+    <script>
+      /* Offline, dependency-free ZIP STORE writer. JPEGs are already compressed. */
+      (() => {
+        "use strict";
+
+        const direct = typeof window.showSaveFilePicker === "function";
+        const CHUNK = 2 * 1024 * 1024;
+        // Leave ZIP64 sentinels unused, including the 0xffff entry count.
+        const MAX_BYTES = 0xfffffffe,
+          MAX_FILES = 0xfffe;
+        const END_BYTES = 22;
+        const table = new Uint32Array(256);
+        for (let i = 0; i < table.length; ++i) {
+          let c = i;
+          for (let k = 0; k < 8; ++k) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+          table[i] = c;
+        }
+
+        function save(blob, name) {
+          const link = document.createElement("a");
+          const url = URL.createObjectURL(blob);
+          link.href = url;
+          link.download = name;
+          link.hidden = true;
+          document.body.appendChild(link);
+          try {
+            link.click();
+          } finally {
+            link.remove();
+            // Some browsers start reading the URL asynchronously after the click.
+            setTimeout(() => URL.revokeObjectURL(url), 15000);
+          }
+        }
+
+        function entryBytes({ blob, name }) {
+          if (
+            typeof name !== "string" ||
+            !/^[\x20-\x7e]+$/.test(name) ||
+            /[\\/:*?"<>|]|[. ]$/.test(name) ||
+            name.length > 0xffff
+          ) {
+            throw new Error(
+              "压缩包内的图片文件名无效，请使用不含路径的英文文件名。",
+            );
+          }
+          if (
+            !blob ||
+            typeof blob.slice !== "function" ||
+            !Number.isSafeInteger(blob.size) ||
+            blob.size < 0
+          ) {
+            throw new Error("找不到待导出的图片数据。");
+          }
+          // ASCII filenames occur once in each of the local and central headers.
+          const bytes = 30 + 46 + 2 * name.length + blob.size;
+          if (bytes > MAX_BYTES - END_BYTES)
+            throw new Error("单张图片超过 ZIP32 容量，请单独下载。");
+          return bytes;
+        }
+
+        function plan(entries, maxBytes = 180 * 1024 * 1024) {
+          if (!(maxBytes > 0)) throw new RangeError("分包大小必须大于零。");
+          const limit = Math.min(maxBytes, MAX_BYTES);
+          const groups = [];
+          let group = [],
+            bytes = END_BYTES;
+          for (const entry of entries) {
+            const next = entryBytes(entry);
+            // A single image over the soft limit gets its own independent archive.
+            if (
+              group.length &&
+              (group.length === MAX_FILES || bytes + next > limit)
+            ) {
+              groups.push(group);
+              group = [];
+              bytes = END_BYTES;
+            }
+            group.push(entry);
+            bytes += next;
+          }
+          if (group.length) groups.push(group);
+          return groups;
+        }
+
+        function headers(name, size, crc, offset) {
+          const local = new Uint8Array(30 + name.length);
+          const h = new DataView(local.buffer);
+          h.setUint32(0, 0x04034b50, true);
+          h.setUint16(4, 20, true);
+          h.setUint16(12, 33, true); // DOS minimum date, no inferred photo timestamp.
+          h.setUint32(14, crc, true);
+          h.setUint32(18, size, true);
+          h.setUint32(22, size, true);
+          h.setUint16(26, name.length, true);
+          for (let i = 0; i < name.length; ++i)
+            local[30 + i] = name.charCodeAt(i);
+
+          const central = new Uint8Array(46 + name.length);
+          const c = new DataView(central.buffer);
+          c.setUint32(0, 0x02014b50, true);
+          c.setUint16(4, 20, true);
+          central.set(local.subarray(4, 30), 6);
+          c.setUint32(42, offset, true);
+          central.set(local.subarray(30), 46);
+          return { local, central };
+        }
+
+        function endRecord(count, size, offset) {
+          const end = new DataView(new ArrayBuffer(END_BYTES));
+          end.setUint32(0, 0x06054b50, true);
+          end.setUint16(8, count, true);
+          end.setUint16(10, count, true);
+          end.setUint32(12, size, true);
+          end.setUint32(16, offset, true);
+          return end.buffer;
+        }
+
+        function check(signal) {
+          if (signal && signal.aborted)
+            throw new DOMException("导出已取消", "AbortError");
+        }
+
+        // Returns a ZIP Blob for an explicit download, or null after a direct save.
+        async function zip(entries, options = {}) {
+          const { name = "PicSalvage.zip", signal, onProgress } = options;
+          check(signal);
+          const names = new Set();
+          let archiveSize = END_BYTES,
+            total = 0;
+          const files = entries.map(({ blob, name }) => {
+            archiveSize += entryBytes({ blob, name });
+            if (archiveSize > MAX_BYTES || names.size >= MAX_FILES) {
+              throw new Error("此批图片超过 ZIP32 容量，请分包下载。");
+            }
+            const key = name.toLowerCase();
+            if (names.has(key))
+              throw new Error("压缩包内出现重名图片，请检查文件名。");
+            names.add(key);
+            total += blob.size;
+            return { blob, name };
+          });
+          let writer,
+            done = 0,
+            offset = 0,
+            centralSize = 0;
+          const parts = [],
+            directory = [];
+          const report = (bytes) => {
+            if (onProgress) onProgress(bytes, total);
+            check(signal);
+          };
+          try {
+            if (options.direct && direct) {
+              // Invoke from the click event, before any asynchronous reads.
+              const handle = await window.showSaveFilePicker({
+                suggestedName: name,
+                types: [
+                  {
+                    description: "ZIP 压缩包",
+                    accept: { "application/zip": [".zip"] },
+                  },
+                ],
+              });
+              check(signal);
+              writer = await handle.createWritable();
+              check(signal);
+            }
+            report(0);
+            let lastYield = Date.now();
+            for (const { blob, name: filename } of files) {
+              let crc = 0xffffffff,
+                block;
+              for (let p = 0; p < blob.size; p += CHUNK) {
+                const end = Math.min(p + CHUNK, blob.size);
+                block = new Uint8Array(await blob.slice(p, end).arrayBuffer());
+                check(signal);
+                if (block.length !== end - p)
+                  throw new Error("读取图片不完整，请重新选择缓存文件。");
+                for (let i = 0; i < block.length; ++i) {
+                  crc = table[(crc ^ block[i]) & 255] ^ (crc >>> 8);
+                }
+                if (end < blob.size) report(done + end);
+                if (Date.now() - lastYield > 40) {
+                  await new Promise((resolve) => setTimeout(resolve, 0));
+                  check(signal);
+                  lastYield = Date.now();
+                }
+              }
+              const { local, central } = headers(
+                filename,
+                blob.size,
+                crc ^ 0xffffffff,
+                offset,
+              );
+              // Write known CRCs in local headers for compatibility with ZIP readers
+              // that cannot stream uncompressed entries with data descriptors.
+              if (writer) {
+                await writer.write(local);
+                check(signal);
+                for (let p = 0; p < blob.size; p += CHUNK) {
+                  const end = Math.min(p + CHUNK, blob.size);
+                  await writer.write(
+                    end === blob.size ? block : blob.slice(p, end),
+                  );
+                  check(signal);
+                }
+              } else {
+                parts.push(local, blob); // Reuse slices instead of copying every pixel stream.
+              }
+              offset += local.length + blob.size;
+              directory.push(central);
+              centralSize += central.length;
+              done += blob.size;
+              report(done);
+            }
+            directory.push(endRecord(files.length, centralSize, offset));
+            const tail = new Blob(directory);
+            if (writer) {
+              for (let p = 0; p < tail.size; p += CHUNK) {
+                await writer.write(tail.slice(p, p + CHUNK));
+                check(signal);
+              }
+              await writer.close();
+              return null;
+            }
+            parts.push(tail);
+            return new Blob(parts, { type: "application/zip" });
+          } catch (error) {
+            if (writer) {
+              try {
+                await writer.abort();
+              } catch {
+                /* Keep the original write error. */
+              }
+            }
+            throw error;
+          }
+        }
+
+        window.PicExport = { save, zip, plan, direct };
+      })();
+
+      /* ZIP dialog. Only one in-memory archive is prepared at a time. */
+      (() => {
+        "use strict";
+        const api = window.PicExport;
+        const dialog = document.getElementById("pack");
+        const get = (id) => dialog.querySelector("#pack" + id);
+        const heading = get("Heading"),
+          info = get("Info"),
+          choices = get("Choices");
+        const progress = get("Progress"),
+          status = get("Status"),
+          actions = get("Actions");
+        let current;
+
+        function clear() {
+          if (current) {
+            current.controller.abort();
+            current.archive = null;
+            current = null;
+          }
+          choices.replaceChildren();
+          actions.replaceChildren();
+          choices.hidden = actions.hidden = progress.hidden = true;
+          progress.value = 0;
+        }
+
+        function close() {
+          clear();
+          if (dialog.open) dialog.close();
+        }
+        dialog.querySelector("[data-close]").addEventListener("click", close);
+        dialog.addEventListener("cancel", (event) => {
+          event.preventDefault();
+          close();
+        });
+        dialog.addEventListener("close", () => {
+          if (!dialog.open) clear();
+        });
+
+        function size(n) {
+          const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+          let index = 0;
+          while (n >= 1024 && index < units.length - 1) {
+            n /= 1024;
+            ++index;
+          }
+          return Number(n.toFixed(1)) + " " + units[index];
+        }
+
+        function show(title, list, message) {
+          heading.textContent = title;
+          info.textContent =
+            list.length.toLocaleString("zh-CN") +
+            " 张图片 · " +
+            size(list.reduce((sum, e) => sum + e.blob.size, 0));
+          status.textContent = message;
+          actions.replaceChildren();
+          choices.replaceChildren();
+          actions.hidden = choices.hidden = progress.hidden = true;
+          progress.value = 0;
+        }
+
+        function button(text, fn, primary = true, parent = actions) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = text;
+          btn.className = primary ? "mainBtn" : "secondary";
+          btn.addEventListener("click", fn);
+          parent.hidden = false;
+          parent.appendChild(btn);
+          if (primary) btn.focus({ preventScroll: true });
+        }
+
+        function choose(job, entries, note = "") {
+          const parts = api.plan(entries);
+          if (parts.length === 1 || !api.direct) {
+            prepare(job, parts, 0, false);
+            return;
+          }
+          const disk = api.plan(entries, Infinity); // Split only at hard ZIP32 limits.
+          show(
+            "选择保存方式",
+            entries,
+            note || "直接保存更省内存。分包下载后，每个 ZIP 都可以单独解压。",
+          );
+          button(
+            disk.length === 1
+              ? "直接保存 ZIP"
+              : "直接保存 " + disk.length + " 包",
+            () => prepare(job, disk, 0, true),
+            true,
+            choices,
+          );
+          button(
+            "分包下载 · " + parts.length + " 包",
+            () => prepare(job, parts, 0, false),
+            false,
+            choices,
+          );
+        }
+
+        async function prepare(job, groups, index, direct) {
+          if (job !== current) return;
+          job.archive = null;
+          const entries = groups[index],
+            n = groups.length,
+            last = index === n - 1;
+          const part = n > 1 ? " · 第 " + (index + 1) + "/" + n + " 包" : "";
+          const suffix =
+            n === 1
+              ? ""
+              : (direct ? "-file" : "-part") +
+                String(index + 1).padStart(String(n).length, "0") +
+                "-of-" +
+                n;
+          const name = job.prefix + suffix + ".zip";
+          show(
+            "保存图片" + part,
+            entries,
+            direct ? "请选择保存位置。" : "正在打包…",
+          );
+          progress.hidden = direct;
+          button("取消", close, false);
+          let previous = -1;
+          try {
+            // For direct saves this call must stay inside the button's user gesture.
+            job.archive = await api.zip(entries, {
+              direct,
+              name,
+              signal: job.controller.signal,
+              onProgress(loaded, total) {
+                if (job !== current) return;
+                const percent = total ? Math.floor((loaded * 100) / total) : 0;
+                if (percent === previous) return;
+                previous = progress.value = percent;
+                progress.hidden = false;
+                status.textContent =
+                  (direct ? "正在保存 " : "正在打包 ") + percent + "%";
+              },
+            });
+          } catch (error) {
+            if (job !== current) return;
+            if (direct) {
+              // Never ask to re-export earlier parts that were already committed.
+              const remaining = groups.slice(index).flat();
+              const msg =
+                error.name === "AbortError"
+                  ? "已取消选择保存位置。"
+                  : "无法直接保存，请重试或改用分包下载。";
+              show("保存图片" + part, entries, msg);
+              button("重试", () => prepare(job, groups, index, true));
+              button(
+                "分包下载",
+                () => prepare(job, api.plan(remaining), 0, false),
+                false,
+              );
+            } else {
+              show(
+                "打包未完成" + part,
+                entries,
+                "请检查缓存文件是否可读，或减少所选图片后再试。",
+              );
+              button("重试", () => prepare(job, groups, index, false));
+              button("返回", close, false);
+            }
+            return;
+          }
+          if (job !== current) {
+            job.archive = null;
+            return;
+          }
+          function next() {
+            if (last) button("完成", close);
+            else
+              button(direct ? "保存下一包" : "准备下一包", () =>
+                prepare(job, groups, index + 1, direct),
+              );
+          }
+          function download() {
+            if (job !== current || !job.archive) return;
+            try {
+              api.save(job.archive, name);
+            } catch {
+              status.textContent = "无法启动下载，请检查浏览器的下载权限。";
+              return;
+            }
+            show("已请求下载" + part, entries, "请在浏览器的下载列表中确认。");
+            next();
+            button("重新下载", download, false);
+          }
+          if (job.archive) {
+            show("打包完成" + part, entries, "下载后解压即可查看图片。");
+            button("下载 ZIP · " + size(job.archive.size), download);
+          } else {
+            show(
+              "保存成功" + part,
+              entries,
+              last ? "所有图片已保存。" : "这一包已保存，请继续保存下一包。",
+            );
+            next();
+          }
+        }
+
+        window.packImages = (entries) => {
+          clear();
+          const d = new Date();
+          const digits = (...values) =>
+            values.map((v) => String(v).padStart(2, "0")).join("");
+          current = {
+            controller: new AbortController(),
+            prefix:
+              "PicSalvage-" +
+              digits(d.getFullYear(), d.getMonth() + 1, d.getDate()) +
+              "-" +
+              digits(d.getHours(), d.getMinutes(), d.getSeconds()),
+          };
+          if (!dialog.open) dialog.showModal();
+          try {
+            choose(current, entries);
+          } catch {
+            show(
+              "无法打包",
+              entries,
+              "请检查图片文件名和大小，重新选择后再试。",
+            );
+            button("返回", close);
+          }
+        };
+      })();
+
+      // Draw one still per visible card. Keep only the scaled canvas after decoding.
+      window.makeThumbnails = function makeThumbnails() {
+        const small =
+          navigator.deviceMemory <= 4 ||
+          window.matchMedia?.("(pointer: coarse)").matches;
+        const limit = small ? 20000000 : 40000000;
+        const cards = new Map(),
+          pending = new Set();
+        let running = 0,
+          heavy = false;
+        const observer =
+          window.IntersectionObserver &&
+          new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                const card = cards.get(entry.target);
+                if (!card) continue;
+                if (entry.isIntersecting) pending.add(card);
+                else release(card);
+              }
+              pump();
+            },
+            { rootMargin: "480px 0px" },
+          );
+
+        function release(card) {
+          pending.delete(card);
+          card.version++;
+          card.cancel?.();
+          card.canvas.width = card.canvas.height = 1;
+        }
+
+        function paint(canvas, image, w, h) {
+          if (!w || !h || w * h > limit) throw new Error();
+          const scale = Math.min(1, 480 / Math.max(w, h));
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
+          const ctx = canvas.getContext("2d");
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        }
+
+        async function load(card, version) {
+          const { canvas, blob, pixels } = card;
+          if (!(pixels > 0 && pixels <= limit)) throw new Error();
+          if (window.createImageBitmap) {
+            let bitmap;
+            try {
+              bitmap = await createImageBitmap(blob, {
+                imageOrientation: "from-image",
+              });
+            } catch (_) {
+              /* Some browsers only support this format in an img. */
+            }
+            if (bitmap || card.version !== version) {
+              try {
+                if (card.version === version)
+                  paint(canvas, bitmap, bitmap.width, bitmap.height);
+              } finally {
+                bitmap?.close();
+              }
+              return;
+            }
+          }
+          const image = new Image(),
+            url = URL.createObjectURL(blob);
+          try {
+            await new Promise((resolve, reject) => {
+              card.cancel = reject;
+              image.onload = resolve;
+              image.onerror = reject;
+              image.src = url;
+            });
+            if (card.version === version)
+              paint(canvas, image, image.naturalWidth, image.naturalHeight);
+          } finally {
+            card.cancel = image.onload = image.onerror = null;
+            image.removeAttribute("src");
+            URL.revokeObjectURL(url);
+          }
+        }
+
+        function pump() {
+          for (const card of pending) {
+            if (heavy || running >= (small ? 1 : 2)) return;
+            if (card.busy) continue;
+            if (running && card.pixels > 10000000) return;
+            pending.delete(card);
+            card.busy = true;
+            running++;
+            heavy = card.pixels > 10000000;
+            const version = card.version;
+            load(card, version)
+              .catch(() => {
+                if (card.version !== version) return;
+                observer?.unobserve(card.canvas);
+                cards.delete(card.canvas);
+                release(card);
+                card.onError?.();
+              })
+              .finally(() => {
+                running--;
+                heavy = card.busy = false;
+                pump();
+              });
+          }
+        }
+
+        return {
+          observe(canvas, blob, width, height, onError) {
+            if (cards.has(canvas)) {
+              observer?.unobserve(canvas);
+              release(cards.get(canvas));
+            }
+            const card = {
+              canvas,
+              blob,
+              pixels: width * height,
+              onError,
+              version: 0,
+            };
+            cards.set(canvas, card);
+            canvas.width = canvas.height = 1;
+            if (observer) observer.observe(canvas);
+            else {
+              pending.add(card);
+              pump();
+            }
+          },
+          clear() {
+            observer?.disconnect();
+            for (const card of cards.values()) release(card);
+            cards.clear();
+          },
+        };
+      };
+
+      // Local postcards. Design coordinates are 600 x 400, centered for portrait crops.
+      window.makeDemo = async function () {
+        const c = document.createElement("canvas"),
+          g = c.getContext("2d"),
+          parts = [];
+        let seed = 937;
+        const rand = (n) =>
+          ((seed = (seed * 16807) % 2147483647) / 2147483647) * n;
+        const rect = (a, x, y, w, h) => {
+          g.fillStyle = a;
+          g.fillRect(x, y, w, h);
+        };
+        const disk = (a, x, y, r) => {
+          g.fillStyle = a;
+          g.beginPath();
+          g.arc(x, y, r, 0, 7);
+          g.fill();
+        };
+        const path = (a, d) => {
+          g.fillStyle = a;
+          g.fill(new Path2D(d));
+        };
+        function at(x, y, s, f) {
+          g.save();
+          g.translate(x, y);
+          g.scale(s, s);
+          f();
+          g.restore();
+        }
+        function wash(y, ...colors) {
+          const grad = g.createLinearGradient(0, y, 0, 400);
+          colors.forEach((a, i) =>
+            grad.addColorStop(i / (colors.length - 1), a),
+          );
+          rect(grad, 0, y, 600, 400 - y);
+        }
+        const cream = "#fff5c3",
+          dark = "#182951",
+          white = "#fffef1";
+        function cloud(x, y, s, a = "#ffffffdd") {
+          at(x, y, s, () =>
+            path(
+              a,
+              "M-80 0q6-13 28-13 8-21 31-15 24-52 67 2 22-1 25 14 26-1 30 12",
+            ),
+          );
+        }
+        function birds(x, y, s) {
+          for (let i = 0; i < 3; i++)
+            at(
+              x + i * 28 * s,
+              y + (i === 1 ? 12 : -i * 6) * s,
+              s * (1 - 0.17 * i),
+              () => path(dark, "M-14-4Q-7-6 0-1Q7-7 14-6Q4-2 0 4Q-6-2-14-4"),
+            );
+        }
+        function pine(x, y, h, a) {
+          at(x, y, h / 100, () =>
+            path(
+              a,
+              "M-3 0V-12H-26L-11-42H-20L-9-64H-14L0-100 14-64H9L20-42H11L26-12H3V0",
+            ),
+          );
+        }
+        function forest(y, h, a) {
+          for (let x = 0; x < 610; x += 5 + rand(10))
+            pine(x, y, h * (0.33 + rand(0.7)), a);
+        }
+        function sea(y, top, base, x, shine = cream) {
+          wash(y, top, base);
+          for (let i = 0; i < 80; i++)
+            rect(
+              "#fff9ed50",
+              rand(600),
+              y + rand(400 - y),
+              4 + rand(39),
+              0.7 + rand(1.4),
+            );
+          for (let i = 0; i < 14; i++) {
+            const w = (1 - i / 16) * (24 + rand(65));
+            rect(
+              shine,
+              x - w / 2 + rand(16) - 8,
+              y + 4 + i * 7,
+              w,
+              1 + rand(3),
+            );
+          }
+        }
+        function sail(x, y, s) {
+          at(x, y, s, () => {
+            path("#00234742", "M-35 5L49 8 1 13 -22 11");
+            path(dark, "M-36-6H40L28 5H-28M3-7V-90H5V-7");
+            path(white, "M0-87V-12H-34Q-28-39 0-87");
+            path("#ff6849", "M9-68L35-12H9M3-90V-78L-18-85");
+          });
+        }
+        function shore() {
+          wash(0, "#a878cc", "#fb8184", "#ffd480", "#ffb460");
+          disk("#ffdb8660", 391, 190, 107);
+          disk(cream, 391, 190, 73);
+          cloud(120, 89, 0.8, "#ffb49a");
+          cloud(533, 166, 0.96, "#ffaf8b");
+          path(
+            "#c96989",
+            "M0 172Q96 154 226 230L320 244H0M600 204Q520 207 465 244H600",
+          );
+          sea(235, "#ff9549", "#d94876", 390, "#ffe995");
+          path(
+            "#873776",
+            "M0 249Q64 217 219 341L432 400H0M600 298L518 357 464 372 418 400H600",
+          );
+          const ink = "#3d2359";
+          function palm(x, y, s) {
+            at(x, y, s, () => {
+              path(ink, "M-62 300Q10 127-4 0H2Q16 166-37 305");
+              for (const r of [
+                -1.23, -0.66, -0.08, 0.52, 1.2, 1.91, 2.57, 3.25,
+              ]) {
+                g.save();
+                g.rotate(r);
+                path(
+                  ink,
+                  "M-2 2Q49-35 96 25Q72 11 63 15L54 3 57 14 40 11 32 0 34 10Q22 7-2 2",
+                );
+                g.restore();
+              }
+            });
+          }
+          palm(148, 107, 1.04);
+          palm(44, 171, 0.76);
+          path(ink, "M0 296Q94 294 182 366L279 400H0M600 343L508 400H600");
+          birds(272, 99, 1.1);
+        }
+        function alpine() {
+          wash(0, "#3ea5ec", "#9cf0ff", "#e3ffcf");
+          disk("#ffea7d", 457, 79, 42);
+          cloud(95, 82, 1.28);
+          cloud(352, 135, 0.67);
+          cloud(596, 89, 0.88);
+          path(
+            "#617ad6",
+            "M0 216L74 124 149 188 244 64 326 176 387 119 479 210 545 134 600 193V281H0",
+          );
+          path(
+            "#3951a7",
+            "M244 64L210 158 232 149 180 248 340 195M387 119L350 228 463 215",
+          );
+          path(
+            "#f3faff",
+            "M244 64L178 150 210 137 223 153 244 121 262 136 280 129 304 146M387 119L346 158 370 151 380 164 398 152 428 166M74 124L39 168 67 158 82 173 98 145",
+          );
+          path("#268a91", "M0 179Q123 166 267 245Q489 188 600 168V282H0");
+          path("#84d66c", "M0 240Q120 184 272 241Q442 250 600 194V280H0");
+          sea(252, "#6aeeea", "#088abc", 423, "#a3ffff");
+          sail(338, 318, 0.72);
+          path("#116284", "M0 317Q205 340 286 400H0M600 336L448 400H600");
+          for (const [x, y, h] of [
+            [43, 353, 189],
+            [101, 368, 141],
+            [156, 380, 90],
+            [553, 388, 121],
+            [590, 364, 201],
+          ])
+            pine(x, y, h, "#153e66");
+        }
+        function balloons() {
+          wash(0, "#559ad2", "#ffdcab", "#f79561");
+          cloud(186, 99, 0.65);
+          cloud(428, 170, 0.5);
+          disk(cream, 229, 202, 36);
+          path("#ba737f", "M0 278L202 205 333 257 437 211 600 294V400H0");
+          path("#ffb55d", "M0 273Q354 223 600 332V400H0");
+          path("#eb8051", "M0 370Q363 232 600 290V400H0");
+          path("#963e60", "M0 300Q287 290 550 400H0");
+          path("#582f54", "M600 302Q285 348 241 400H600");
+          function lift(x, y, s, a) {
+            at(x, y, s, () => {
+              path(
+                "#694150",
+                "M-12 94L-8 110H8L12 94M-17 75L-9 98H-7L-14 75M17 75L9 98H7L14 75",
+              );
+              path(a, "M-16 81C-47 46-66 23-66-6A66 64 0 0 1 66-6Q66 26 16 81");
+              path(cream, "M-11 80C-49 12-47-67 0-70C48-64 48 15 11 80");
+              path(a, "M-4 80Q-24-33 0-70Q23-36 4 80");
+              path("#71344538", "M-59 24Q-19 48 47 1L54-43Q92-1 16 81H-16");
+              rect("#963e46", -17, 77, 34, 7);
+            });
+          }
+          lift(227, 173, 0.36, "#117b96");
+          lift(350, 112, 0.89, "#f54c44");
+          lift(412, 230, 0.16, "#5c4785");
+        }
+        function cabin() {
+          wash(0, "#4ca3a7", "#fff3ae", "#83c882");
+          disk(cream, 351, 100, 47);
+          path("#68b49a", "M0 61L134 106 296 191 415 132 600 68V236H0");
+          forest(239, 90, "#489489");
+          forest(276, 93, "#237d74");
+          path("#ffd66e", "M0 230Q143 302 303 264Q430 216 600 249V400H0");
+          path("#88b24b", "M0 261Q216 244 512 400H0");
+          path(
+            "#ffe198",
+            "M318 269Q199 296 300 331Q349 349 201 400H324Q387 345 307 321Q236 299 318 269",
+          );
+          rect("#973d31", 250, 218, 104, 54);
+          path("#5a3341", "M250 272V219L291 178 330 219V272");
+          rect("#732e28", 344, 179, 11, 37);
+          path("#fa6341", "M230 229L291 166H339L380 229H318L291 187 242 229");
+          rect("#482438", 283, 239, 17, 33);
+          rect("#ffdc76", 326, 237, 15, 15);
+          rect("#ffdc76", 266, 237, 10, 12);
+          for (let i = 0; i < 4; i++)
+            disk("#fffeda99", 349 + 5 * i, 165 - 14 * i, 6 + i * 2);
+          for (const [x, y, h] of [
+            [167, 290, 234],
+            [404, 302, 136],
+            [224, 287, 104],
+            [443, 310, 274],
+          ])
+            pine(x, y, h, "#125549");
+          path(
+            "#0a4244",
+            "M0 233Q162 278 286 402H0M600 224Q446 257 356 401H600",
+          );
+          for (let i = 0; i < 68; i++)
+            disk("#fff09d", rand(300) + 150, 306 + rand(93), rand(1.8));
+        }
+        function stars() {
+          wash(0, "#0f1447", "#433798", "#9767ce", "#ff99aa");
+          for (let i = 0; i < 140; i++)
+            disk(white, rand(600), rand(226), rand(1.25));
+          for (let i = 0; i < 14; i++)
+            at(rand(600), rand(185), rand(0.66) + 0.25, () =>
+              path(cream, "M0-10Q1-1 7 0Q1 1 0 10Q-1 1-7 0Q-1-1 0-10"),
+            );
+          path(cream, "M199 62A51 51 0 1 0 266 113A56 56 0 0 1 199 62");
+          path(white, "M379 133L505 46 382 136M340 72L394 34 341 74");
+          path(
+            "#534194",
+            "M0 197L98 145 205 241 305 201 353 224 481 128 600 190V300H0",
+          );
+          path(
+            "#362b7a",
+            "M0 178L168 229 245 260 422 227 485 209 600 179V294H0",
+          );
+          sea(260, "#a86cd4", "#231b66", 216, "#ffbdc8");
+          path(
+            "#191845",
+            "M0 216L185 302H0M600 232L375 302H600M600 294Q413 316 281 400H600",
+          );
+          pine(548, 381, 246, "#191845");
+          pine(493, 361, 167, "#191845");
+          path("#ff8856", "M342 362L393 293 441 352Z");
+          path("#ffdd76", "M393 293L443 352 418 354Z");
+          path("#562858", "M395 320L412 355 385 357Z");
+        }
+        function beacon() {
+          wash(0, "#53accb", "#fed49a", "#fa9873");
+          cloud(200, 115, 0.46);
+          cloud(408, 78, 0.68);
+          birds(193, 73, 0.78);
+          disk("#fff2b3", 397, 196, 40);
+          sea(222, "#35a7af", "#065483", 397);
+          sail(393, 286, 0.55);
+          rect(dark, 257, 108, 34, 38);
+          rect(cream, 262, 110, 24, 23);
+          rect(dark, 246, 135, 56, 9);
+          rect(dark, 272, 74, 4, 18);
+          path("#dc423e", "M247 107L274 84 301 107");
+          path(white, "M257 144H291L313 285H235");
+          path("#ef4e40", "M252 175H296L301 207H247M242 239H306L312 275H236");
+          path("#1c39602d", "M279 144H291L313 285H276");
+          for (let i = 0; i < 3; i++) rect(dark, 270, 151 + i * 32, 8, 15);
+          path(
+            "#29517a",
+            "M0 260L157 234 315 267 337 312 372 333 318 340 215 324 184 353 0 371",
+          );
+          path(
+            "#44aa86",
+            "M0 238Q110 211 237 252L295 254 320 279 232 283 133 262",
+          );
+          path("#123561", "M0 300L226 343 278 400H0");
+        }
+        function desert() {
+          wash(0, "#ef8565", "#ffd88c", "#ffde90");
+          disk("#fff3b0", 299, 143, 74);
+          birds(275, 140, 1);
+          path(
+            "#f38d55",
+            "M0 123H152L190 246 300 269 390 242 415 175H498L512 107H600V400H0",
+          );
+          path(
+            "#c55442",
+            "M0 83L96 90 107 226 190 274 307 285 431 251 460 214 539 208 556 149H600V400H0",
+          );
+          path(
+            "#ffd572",
+            "M350 263Q147 292 286 323Q342 341 195 400H414Q479 344 303 313Q178 292 350 263",
+          );
+          const a = "#622944";
+          path(
+            a,
+            "M0 233L149 288 185 356 295 400H0M600 237L446 324 380 400H600",
+          );
+          for (const [x, y, s] of [
+            [102, 355, 1.2],
+            [159, 357, 0.53],
+            [518, 354, 0.81],
+          ])
+            at(x, y, s, () => {
+              path(
+                a,
+                "M-10 0V-50Q-43-50-43-82V-101A8 8 0 0 1-27-101V-82Q-27-66-10-66V-144A10 10 0 0 1 10-144V-93Q30-93 30-115V-122A8 8 0 0 1 46-122V-115Q46-77 10-77V0",
+              );
+            });
+        }
+        function port() {
+          wash(0, "#429dd4", "#b8e7de", "#ffedce");
+          cloud(126, 81, 1.3);
+          cloud(482, 110, 1);
+          birds(346, 63, 0.85);
+          path(
+            "#538eb7",
+            "M0 138L232 239 341 199 370 215 489 151 600 140V280H0",
+          );
+          path("#117e83", "M0 209Q248 209 395 102L600 226V280H0");
+          const colors = ["#ffa531", white, "#ff7463", "#ffd676", "#ffaea1"];
+          for (let i = 0; i < 3; i++)
+            for (let j = 0; j < 11; j++) {
+              const x = 36 + j * 49 - i * 18,
+                y = 143 + Math.abs(x - 380) * 0.27 + i * 39;
+              at(x, y, 0.93, () => {
+                rect(colors[(j + i * 3) % 5], -25, 0, 51, 69);
+                path("#933952", "M-30 0L0-22 30 0");
+                for (let k = 0; k < 3; k++)
+                  rect("#29577e", k * 14 - 19, 9, 9, 15);
+              });
+            }
+          sea(266, "#5ce0d9", "#0980b8", 342, "#aefff3");
+          sail(170, 347, 1.52);
+          sail(425, 318, 0.76);
+        }
+        for (const [i, draw] of [
+          shore,
+          alpine,
+          balloons,
+          cabin,
+          stars,
+          beacon,
+          desert,
+          port,
+        ].entries()) {
+          const portrait = [2, 3, 5].includes(i);
+          c.width = portrait ? 900 : 1440;
+          c.height = portrait ? 1200 : 960;
+          g.translate(c.width / 2, 0);
+          g.scale(c.height / 400, c.height / 400);
+          g.translate(-300, 0);
+          draw();
+          const image = await new Promise((resolve) =>
+            c.toBlob(resolve, i % 3 === 1 ? "image/png" : "image/jpeg", 0.94),
+          );
+          if (!image) throw Error("Canvas export failed");
+          parts.push(new Uint8Array(47 + i * 13), image);
+        }
+        parts.push(new Uint8Array(53), parts[1], new Uint8Array(78));
+        return new File(parts, "PicSalvage-demo.0", {
+          type: "application/octet-stream",
+        });
+      };
+
+      // Navigation, local-only download and guide.
+      (() => {
+        "use strict";
+        const $ = (id) => document.getElementById(id);
+        const $$ = (selector) => [...document.querySelectorAll(selector)];
+        const icon = (id) =>
+          '<svg class="i" aria-hidden="true"><use href="#' + id + '"/></svg>';
+        // Capture only initial markup, before any local file or result is available.
+        const clean = document.documentElement.cloneNode(true);
+        clean
+          .querySelectorAll("script[src],iframe,link:not([rel=icon])")
+          .forEach((n) => n.remove());
+        const offline = new Blob(["<!doctype html>\n", clean.outerHTML], {
+          type: "text/html;charset=utf-8",
+        });
+        const save = (blob, name) => PicExport.save(blob, name);
+        $("offlineBtn").onclick = () => save(offline, "PicSalvage.html");
+        let noticeId;
+        function say(text) {
+          $("notice").textContent = text;
+          clearTimeout(noticeId);
+          noticeId = setTimeout(() => ($("notice").textContent = ""), 3200);
+        }
+        function menu(on) {
+          $("nav").classList.toggle("open", on);
+          $("menuBtn").setAttribute("aria-expanded", on);
+          $("menuBtn").innerHTML = icon(on ? "close" : "menu");
+        }
+        $("menuBtn").onclick = () => menu(!$("nav").classList.contains("open"));
+        document.addEventListener("click", (e) => {
+          if (
+            !e.composedPath().includes($("menuBtn")) &&
+            $("nav").classList.contains("open")
+          )
+            menu(false);
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") menu(false);
+        });
+        const navLinks = $$("nav a");
+        function navState() {
+          const nearEnd =
+            window.scrollY + window.innerHeight >=
+            document.documentElement.scrollHeight - 5;
+          const current =
+            nearEnd || $("faq").getBoundingClientRect().top < 160
+              ? 2
+              : $("tutorial").getBoundingClientRect().top < 160
+                ? 1
+                : 0;
+          navLinks.forEach((a, i) =>
+            a.classList.toggle("active", i === current),
+          );
+        }
+        window.addEventListener("scroll", navState, { passive: true });
+        function goTop() {
+          window.scrollTo({ top: 0, behavior: "instant" });
+          navState();
+        }
+        $$('a[href="#tool"]').forEach(
+          (a) =>
+            (a.onclick = (e) => {
+              e.preventDefault();
+              goTop();
+            }),
+        );
+        $$("dialog:not(#pack) [data-close]").forEach(
+          (b) => (b.onclick = () => b.closest("dialog").close()),
+        );
+        for (const dialog of $$("dialog:not(#pack)"))
+          dialog.addEventListener("click", (e) => {
+            if (e.target !== dialog) return;
+            const box = dialog.getBoundingClientRect();
+            if (
+              e.clientX < box.left ||
+              e.clientX > box.right ||
+              e.clientY < box.top ||
+              e.clientY > box.bottom
+            )
+              dialog.close();
+          });
+        async function copyValue(text, element, done) {
+          try {
+            await navigator.clipboard.writeText(text);
+            say(done);
+          } catch {
+            const r = document.createRange();
+            r.selectNodeContents(element);
+            const sel = getSelection();
+            sel.removeAllRanges();
+            sel.addRange(r);
+            let ok = false;
+            try {
+              ok = document.execCommand("copy");
+            } catch {}
+            if (ok) sel.removeAllRanges();
+            say(ok ? done : "已选中，请手动复制");
+          }
+        }
+        $("copyBtn").onclick = () =>
+          copyValue($("dir").textContent, $("dir"), "路径已复制");
+        const opDir = $("dir").textContent;
+        const miDir =
+          "Android/data/com.miui.gallery/files/gallery_disk_cache/full_size/";
+        const first = (term, path) => [
+          "搜索缓存文件",
+          "关键词：" + term,
+          "<strong>强烈建议使用 MT 管理器。</strong>在手机内部存储中搜索 <strong>" +
+            term +
+            "</strong>，或直接打开下面的目录。<code>" +
+            path +
+            "</code>",
+        ];
+        const lastStep = [
+          "选择文件，保存图片",
+          "回到本页，选中想要的照片",
+          "点<strong>选择文件</strong>，打开刚复制的缓存。点缩略图查看大图，勾选后批量保存。",
+        ];
+        const guides = [
+          {
+            path: opDir,
+            keys: ["screennailcache", "blob cache", "imgcache"],
+            steps: [
+              first("screennailcache", opDir),
+              [
+                "复制缓存文件",
+                "优先选 screennailcache.0",
+                "把 <strong>screennailcache.0</strong> 复制到手机「下载」文件夹或电脑。如果有同名的 .1，也一起复制。<br><br>还可以在下面的目录里找 imgcache.0 或 imgcache.1。<code>Android/data/com.coloros.gallery3d/cache/</code>",
+              ],
+              lastStep,
+            ],
+            note: "",
+          },
+          {
+            path: miDir,
+            keys: ["gallery_disk_cache", "full_size", "com.miui.gallery"],
+            steps: [
+              first("gallery_disk_cache", miDir),
+              [
+                "复制整个文件夹",
+                "只需复制 full_size",
+                "把 <strong>full_size</strong> 整个复制到手机「下载」文件夹或电脑，里面的 .0 文件无需改名。",
+              ],
+              [
+                "批量预览和保存",
+                "选择文件夹，勾选想要的照片",
+                "点<strong>选择文件夹</strong>，选中刚才复制的 full_size。按缓存月份筛选，勾选后保存。手机上也可以分批多选文件。",
+              ],
+            ],
+            note: "",
+          },
+          {
+            path: "",
+            keys: ["imgcache", ".thumbnails", "thumbdb"],
+            steps: [
+              [
+                "搜索缓存目录",
+                "关键词：imgcache",
+                "在内部存储里搜索 <strong>imgcache</strong> 或 <strong>.thumbnails</strong>。点号开头的目录需要在文件管理器里开启「显示隐藏文件」。",
+              ],
+              [
+                "复制缓存",
+                "文件或整个文件夹",
+                "对照下方的品牌路径，把缓存文件或文件夹复制到手机「下载」目录或电脑。",
+              ],
+              lastStep,
+            ],
+            note: "以下是特定版本记录位置，仅供参考",
+          },
+        ];
+        const candidates = [
+          [
+            "安卓系统",
+            "按媒体编号保存的 JPEG 缩略图。",
+            ["Pictures/.thumbnails/"],
+          ],
+          [
+            "三星",
+            "在这里找 imgcache.0、imgcache.1 或 mini.0。",
+            ["Android/data/com.sec.android.gallery3d/cache/"],
+          ],
+          [
+            "华为/荣耀",
+            "第一处是缩略图数据库。开启云图库同步后，还可查看第二处。",
+            [
+              "Android/data/com.huawei.photos/files/thumbdb/photoshare.db",
+              ".photoShare/",
+            ],
+          ],
+          [
+            "LG",
+            "搜索 imgcache、imgcache_screen 或 smallimgcache。",
+            ["Android/data/com.android.gallery3d/cache/"],
+          ],
+          [
+            "vivo/iQOO",
+            "在文件管理器里搜索相册包名。",
+            ["com.vivo.gallery"],
+            "关键词",
+          ],
+          [
+            "魅族",
+            "在文件管理器里搜索图库包名。",
+            ["com.meizu.media.gallery"],
+            "关键词",
+          ],
+        ];
+        let expanded = null;
+        function closeDevice() {
+          if (!expanded) return;
+          $(expanded.getAttribute("aria-controls")).hidden = true;
+          expanded.setAttribute("aria-expanded", "false");
+          expanded = null;
+        }
+        // Two compact buttons per row. The active panel uses both columns for long paths.
+        for (let i = 0; i < candidates.length; i += 2) {
+          const row = document.createElement("div"),
+            panels = [];
+          row.className = "deviceRow";
+          candidates
+            .slice(i, i + 2)
+            .forEach(([name, tip, paths, kind = "路径"], j) => {
+              const b = document.createElement("button"),
+                panel = document.createElement("div");
+              b.id = "deviceLabel-" + (i + j);
+              panel.id = "devicePath-" + (i + j);
+              b.className = "deviceLabel";
+              b.textContent = name;
+              b.insertAdjacentHTML("beforeend", icon("plus"));
+              b.setAttribute("aria-expanded", "false");
+              b.setAttribute("aria-controls", panel.id);
+              panel.className = "devicePanel";
+              panel.hidden = true;
+              panel.setAttribute("role", "region");
+              panel.setAttribute("aria-labelledby", b.id);
+              b.onclick = () => {
+                const opening = expanded !== b;
+                closeDevice();
+                if (!opening) return;
+                expanded = b;
+                b.setAttribute("aria-expanded", "true");
+                panel.hidden = false;
+                if (
+                  b.getBoundingClientRect().top < 0 ||
+                  panel.getBoundingClientRect().bottom > innerHeight
+                )
+                  row.scrollIntoView({ block: "nearest", behavior: "instant" });
+              };
+              panel.append(
+                Object.assign(document.createElement("p"), {
+                  textContent: tip,
+                }),
+              );
+              for (const path of paths) {
+                const line = document.createElement("div"),
+                  c = document.createElement("code"),
+                  copy = document.createElement("button");
+                // Prefer directory boundaries on narrow screens. A wbr adds no clipboard text.
+                path.split("/").forEach((part, index) => {
+                  if (index) c.append("/", document.createElement("wbr"));
+                  c.append(part);
+                });
+                copy.innerHTML = icon("copy") + "复制";
+                copy.className = "textBtn";
+                copy.setAttribute("aria-label", "复制" + kind + " " + path);
+                copy.onclick = () => copyValue(path, c, kind + "已复制");
+                line.append(c, copy);
+                panel.append(line);
+              }
+              row.append(b);
+              panels.push(panel);
+            });
+          row.append(...panels);
+          $("moreDevices").append(row);
+        }
+        let device = 0,
+          step = 0;
+        function guide(n) {
+          if (n !== device) closeDevice();
+          device = n;
+          const selected = guides[n];
+          $$(".device button").forEach((b, i) =>
+            b.setAttribute("aria-pressed", i === n),
+          );
+          $$(".step").forEach((b, i) => {
+            const [title, caption] = selected.steps[i];
+            b.querySelector("strong").textContent = title;
+            b.querySelector(".stepSub").textContent = caption;
+            b.setAttribute(
+              "aria-label",
+              "第 " + (i + 1) + " 步，" + title + "，查看详情",
+            );
+          });
+          $("pathBar").hidden = !selected.path;
+          $("dir").textContent = selected.path;
+          $("context").textContent = selected.note;
+          $("context").hidden = !selected.note;
+          $("moreDevices").hidden = n !== 2;
+          $("keyList").replaceChildren();
+          for (const key of selected.keys) {
+            const b = document.createElement("button");
+            b.innerHTML = "<span>" + key + "</span>" + icon("copy");
+            b.setAttribute("aria-label", "复制关键词 " + key);
+            b.onclick = () => copyValue(key, b.firstChild, "已复制 " + key);
+            $("keyList").append(b);
+          }
+        }
+
+        function showStep(i) {
+          step = i;
+          const dialog = $("guideDialog");
+          $("guideArt").dataset.step = i;
+          $("guideArt").replaceChildren(
+            $$(".step")[i].querySelector(".illustration svg").cloneNode(true),
+          );
+          $("stepTitle").textContent =
+            i + 1 + ". " + guides[device].steps[i][0];
+          $("stepContent").innerHTML = guides[device].steps[i][2];
+          $("backStep").textContent = i ? "上一步" : "关闭";
+          $("nextStep").textContent =
+            i !== 2
+              ? "下一步"
+              : !$("results").hidden
+                ? "返回结果"
+                : !$("scan").hidden && $("retry").hidden
+                  ? "查看进度"
+                  : device === 1 && folderSupported
+                    ? "选择文件夹"
+                    : "选择文件";
+          if (!dialog.open) dialog.showModal();
+          dialog.scrollTop = 0;
+        }
+        $$(".step").forEach((b, i) => (b.onclick = () => showStep(i)));
+        $$(".device button").forEach((b, i) => (b.onclick = () => guide(i)));
+        $("backStep").onclick = () =>
+          step ? showStep(step - 1) : $("guideDialog").close();
+        $("nextStep").onclick = () => {
+          if (step !== 2) return showStep(step + 1);
+          $("guideDialog").close();
+          goTop();
+          if (!$("landing").hidden || (!$("retry").hidden && !$("scan").hidden))
+            $(device === 1 && folderSupported ? "folder" : "files").click();
+        };
+        guide(0);
+
+        // Local session. Only the selected File handles and image ranges are retained.
+        const thumbs = makeThumbnails(),
+          chosen = new Set(),
+          folderSupported = "webkitdirectory" in $("folder");
+        let files = [],
+          data = [],
+          visible = [],
+          page = 0,
+          filter = "all",
+          job = null,
+          jobURL = "",
+          session = 0,
+          isExample = false;
+        const pageSize = 40;
+        const formats = { JPEG: "jpg", PNG: "png", GIF: "gif", WebP: "webp" };
+        const bytes = (n) => {
+          let u = 0;
+          while (n >= 1024 && u < 4) {
+            n /= 1024;
+            u++;
+          }
+          return (
+            Number(n.toFixed(1)) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][u]
+          );
+        };
+        function blobOf(m) {
+          return files[m.fileIndex].slice(
+            m.start,
+            m.end,
+            "image/" + m.format.toLowerCase(),
+          );
+        }
+        function entry(m) {
+          return {
+            blob: blobOf(m),
+            name:
+              "PicSalvage_" +
+              String(m.id + 1).padStart(4, "0") +
+              "_" +
+              m.width +
+              "x" +
+              m.height +
+              (m.hdr ? "_HDR" : "") +
+              "." +
+              formats[m.format],
+          };
+        }
+        function saveOne(m) {
+          try {
+            const e = entry(m);
+            save(e.blob, e.name);
+          } catch {
+            say("无法保存图片，请检查源文件是否仍可读取。");
+          }
+        }
+        function screen(which) {
+          for (const id of ["landing", "scan", "results"])
+            $(id).hidden = id !== which;
+          $("caution").hidden = which !== "landing";
+          $("drop").hidden = true;
+        }
+        function stopWorker() {
+          if (job) {
+            job.terminate();
+            job = null;
+          }
+          if (jobURL) {
+            URL.revokeObjectURL(jobURL);
+            jobURL = "";
+          }
+        }
+        function clearSession() {
+          session++;
+          stopWorker();
+          thumbs.clear();
+          chosen.clear();
+          releasePreview();
+          $("grid").replaceChildren();
+          $("pages").replaceChildren();
+          files = [];
+          data = [];
+          visible = [];
+          isExample = false;
+          $("files").value = "";
+          $("scanSource").textContent = "";
+          $("viewSource").textContent = "";
+          $("info").textContent = "";
+          $("viewMeta").textContent = "";
+          $("warn").textContent = "";
+          $("folder").value = "";
+          $("months").value = "";
+          $("unique").checked = true;
+          $("formats").value = "";
+          filter = "all";
+          page = 0;
+          $("demoBtn").disabled = false;
+        }
+        function home() {
+          clearSession();
+          screen("landing");
+          goTop();
+        }
+        function fail(title, text) {
+          stopWorker();
+          $("scanTitle").textContent = title;
+          $("scanSource").textContent = text;
+          $("tracking").hidden = true;
+          $("cancelScan").textContent = "返回首页";
+          $("retry").hidden = false;
+          files = [];
+          data = [];
+        }
+        function start(list, example = false, folderNote = "") {
+          clearSession();
+          const key = session;
+          files = list;
+          isExample = example;
+          screen("scan");
+          goTop();
+          $("tracking").hidden = false;
+          $("progress").value = 0;
+          $("found").textContent = "已找到 0 张图片";
+          $("scanSource").textContent =
+            files.length === 1
+              ? files[0].name
+              : "共 " + files.length + " 个文件";
+          $("percent").textContent = "0%";
+          $("scanTitle").textContent = "正在查找图片";
+          $("retry").hidden = true;
+          $("cancelScan").textContent = "取消扫描";
+          const error = () =>
+            fail(
+              "无法开始扫描",
+              "请用新版 Chrome、Edge、Safari 或 Firefox 打开网页。手机文件预览器可能不支持本地扫描。",
+            );
+          try {
+            jobURL = URL.createObjectURL(
+              new Blob([$("engine").textContent], { type: "text/javascript" }),
+            );
+            job = new Worker(jobURL);
+            job.onerror = () => {
+              if (key === session) error();
+            };
+            job.onmessage = ({ data: m }) => {
+              if (session !== key) return;
+              if (m.type === "batch") {
+                for (const item of m.items) {
+                  item.id = data.length;
+                  data.push(item);
+                }
+              } else if (m.type === "progress") {
+                const p = Math.min(100, Math.floor((100 * m.loaded) / m.total));
+                $("progress").value = p;
+                $("percent").textContent = p + "%";
+                $("found").textContent = "已找到 " + m.found + " 张图片";
+                const f = files[m.fileIndex];
+                $("scanSource").textContent =
+                  (files.length > 1
+                    ? m.fileIndex + 1 + " / " + files.length + " · "
+                    : "") +
+                  f.name +
+                  " · " +
+                  bytes(f.size);
+              } else if (m.type === "error") fail("文件读取失败", m.message);
+              else if (m.type === "done") {
+                stopWorker();
+                if (!data.length) {
+                  const hint = files.every((f) => /\.idx$/i.test(f.name))
+                    ? "这是索引文件，请改选对应的 .0 或 .1 数据文件。"
+                    : "试试同目录下的 .0、.1 或其他缓存文件。缓存可能已清理，也可能没有完整、可识别的图片。";
+                  return fail(
+                    "未找到可提取的图片",
+                    m.warnings.length ? m.warnings.join(" ") : hint,
+                  );
+                }
+                if (folderNote) m.warnings.push(folderNote);
+                showResults(m);
+              }
+            };
+            job.postMessage({ files });
+          } catch {
+            error();
+          }
+        }
+        $("cancelScan").onclick = home;
+        $$("[data-choose]").forEach(
+          (b) => (b.onclick = () => $("files").click()),
+        );
+        $("files").onchange = (e) => {
+          const list = Array.from(e.target.files);
+          if (list.length) start(list);
+        };
+        // A directory picker may also be used offline. Never inspect a device outside
+        // the user's selection. Prefer full_size when a Xiaomi cache root is chosen.
+        function wanted(path) {
+          const bits = path.toLowerCase().split("/").filter(Boolean);
+          const name = bits.pop() || "",
+            root = bits.lastIndexOf("gallery_disk_cache");
+          if (root >= 0 && bits[root + 1] !== "full_size") return false;
+          if (["small_size", "remote_data"].includes(bits[0])) return false;
+          return !/^(?:journal(?:\.\w+)?|\.nomedia|\.ds_store|thumbs\.db)$|\.idx$/i.test(
+            name,
+          );
+        }
+        function folderList(list, failures = 0) {
+          if (!list.length) {
+            screen("scan");
+            goTop();
+            return fail(
+              "没有可读取的缓存",
+              "索引文件（.idx 或 journal）不含预览。小米设备请选取 full_size 的副本，也可点「选择文件」多选缓存文件。",
+            );
+          }
+          start(
+            list,
+            false,
+            failures ? failures + " 个文件无法读取，已跳过。" : "",
+          );
+        }
+        $("folderBtn").hidden = !folderSupported;
+        $("folderBtn").onclick = () => $("folder").click();
+        $("folder").onchange = (e) => {
+          const list = Array.from(e.target.files);
+          if (list.length)
+            folderList(
+              list.filter((f) => wanted(f.webkitRelativePath || f.name)),
+            );
+        };
+        async function scanDropped(entries) {
+          clearSession();
+          const key = session;
+          screen("scan");
+          goTop();
+          $("scanTitle").textContent = "正在读取文件夹";
+          $("tracking").hidden = true;
+          $("retry").hidden = true;
+          $("cancelScan").textContent = "取消读取";
+          const stack = [...entries],
+            filesToRead = [];
+          const found = [];
+          let failed = 0;
+          try {
+            while (stack.length) {
+              if (key !== session) return;
+              const node = stack.pop();
+              if (node.isFile) {
+                if (wanted(node.fullPath)) filesToRead.push(node);
+                continue;
+              }
+              if (
+                !node.isDirectory ||
+                (!wanted(node.fullPath + "/child") &&
+                  node.name.toLowerCase() !== "gallery_disk_cache")
+              )
+                continue;
+              const reader = node.createReader();
+              for (;;) {
+                const chunk = await new Promise((ok, fail) =>
+                  reader.readEntries(ok, fail),
+                );
+                if (key !== session) return;
+                if (!chunk.length) break;
+                for (const entry of chunk) stack.push(entry);
+              }
+            }
+            filesToRead.sort((a, b) => a.fullPath.localeCompare(b.fullPath));
+            for (let i = 0; i < filesToRead.length; i += 24) {
+              if (key !== session) return;
+              $("scanSource").textContent =
+                "已读取 " + i + " / " + filesToRead.length + " 个文件";
+              const chunk = await Promise.all(
+                filesToRead.slice(i, i + 24).map(
+                  (entry) =>
+                    new Promise((resolve) =>
+                      entry.file(resolve, () => {
+                        failed++;
+                        resolve(null);
+                      }),
+                    ),
+                ),
+              );
+              for (const f of chunk) if (f) found.push(f);
+            }
+            if (session === key) folderList(found, failed);
+          } catch {
+            if (key === session)
+              fail(
+                "无法打开文件夹",
+                "请改用「选择文件夹」，或打开该目录后分批多选文件。",
+              );
+          }
+        }
+        $("demoBtn").onclick = async () => {
+          const key = ++session;
+          $("demoBtn").disabled = true;
+          try {
+            const file = await makeDemo();
+            if (key === session) start([file], true);
+          } catch {
+            say("示例暂时无法打开，请换用新版浏览器。");
+          } finally {
+            $("demoBtn").disabled = false;
+          }
+        };
+        let depth = 0;
+        function drag(e) {
+          if (!Array.from(e.dataTransfer?.types || []).includes("Files"))
+            return false;
+          e.preventDefault();
+          return (
+            !$("landing").hidden && !document.querySelector("dialog[open]")
+          );
+        }
+        document.addEventListener("dragenter", (e) => {
+          if (drag(e)) {
+            depth++;
+            $("drop").hidden = false;
+          }
+        });
+        document.addEventListener("dragover", (e) => {
+          if (drag(e)) e.dataTransfer.dropEffect = "copy";
+          else if (e.defaultPrevented) e.dataTransfer.dropEffect = "none";
+        });
+        document.addEventListener("dragleave", () => {
+          if (--depth <= 0) {
+            depth = 0;
+            $("drop").hidden = true;
+          }
+        });
+        document.addEventListener("drop", (e) => {
+          const ready = drag(e);
+          depth = 0;
+          $("drop").hidden = true;
+          if (!ready) return;
+          const list = Array.from(e.dataTransfer.files);
+          const entries = Array.from(e.dataTransfer.items || [])
+            .map((it) => it.webkitGetAsEntry?.())
+            .filter(Boolean);
+          if (entries.some((it) => it.isDirectory)) return scanDropped(entries);
+          if (!list.length)
+            return say("请打开文件夹，直接选择里面的缓存文件。");
+          start(list);
+        });
+        window.addEventListener("blur", () => {
+          depth = 0;
+          $("drop").hidden = true;
+        });
+        $("reset").onclick = () => {
+          if (isExample || !chosen.size) home();
+          else $("confirm").showModal();
+        };
+        $("startOver").onclick = () => {
+          $("confirm").close();
+          home();
+        };
+
+        function showResults(report) {
+          const duplicates = data.filter((m) => m.duplicate).length,
+            hdr = data.filter((m) => m.hdr).length;
+          const kinds = [...new Set(data.map((m) => m.format))];
+          $("formats").replaceChildren(
+            new Option("全部格式", ""),
+            ...kinds.map((s) => new Option(s, s)),
+          );
+          $("formats").parentElement.hidden = kinds.length <= 1;
+          const months = new Set();
+          for (const m of data) {
+            const t = files[m.fileIndex].lastModified,
+              d = new Date(t);
+            m.month =
+              t > 0 && Number.isFinite(d.getTime())
+                ? d.getFullYear() +
+                  "-" +
+                  String(d.getMonth() + 1).padStart(2, "0")
+                : "";
+            if (m.month) months.add(m.month);
+          }
+          $("months").replaceChildren(
+            new Option("缓存月份", ""),
+            ...[...months]
+              .sort()
+              .reverse()
+              .map((t) => new Option(t, t)),
+          );
+          $("months").parentElement.hidden = months.size < 2;
+          $("unique").parentElement.hidden = !duplicates;
+          $("filters").querySelector('[data-filter="hdr"]').hidden = !hdr;
+          $("galleryTitle").textContent = "找到 " + data.length + " 张图片";
+          $("reset").innerHTML =
+            icon("repeat") + (isExample ? "退出示例" : "重新开始");
+          $("info").textContent = [
+            isExample ? "内置示例" : files.length + " 个文件",
+            hdr ? hdr + " 张 HDR" : "",
+            duplicates ? duplicates + " 张重复" : "",
+            bytes(files.reduce((s, f) => s + f.size, 0)),
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          const warnings = report.warnings.slice();
+          if (report.skipped)
+            warnings.push(
+              "已略过 " + report.skipped + " 个未通过结构检查的片段。",
+            );
+          $("warn").textContent = warnings.join(" ");
+          $("warn").hidden = !warnings.length;
+          screen("results");
+          refilter();
+          $("galleryTitle").focus({ preventScroll: true });
+        }
+        const matches = {
+          all: () => true,
+          large: (m) => Math.max(m.width, m.height) >= 1440,
+          wide: (m) => m.width > m.height,
+          tall: (m) => m.width < m.height,
+          square: (m) => m.width === m.height,
+          hdr: (m) => m.hdr,
+        };
+        function refilter() {
+          const fmt = $("formats").value,
+            month = $("months").value;
+          const seen = new Set();
+          visible = data.filter((m) => {
+            if (
+              (fmt && m.format !== fmt) ||
+              (month && m.month !== month) ||
+              !matches[filter](m)
+            )
+              return false;
+            if ($("unique").checked && seen.has(m.hash)) return false;
+            seen.add(m.hash);
+            return true;
+          });
+          if ($("unique").checked && chosen.size) {
+            // Retain one copy for each selection, even when a duplicate falls in another month.
+            const kept = new Map(visible.map((m) => [m.hash, m])),
+              count = chosen.size;
+            for (const m of chosen) if (!kept.has(m.hash)) kept.set(m.hash, m);
+            const mapped = [...chosen].map((m) => kept.get(m.hash));
+            chosen.clear();
+            for (const m of mapped) chosen.add(m);
+            if (chosen.size < count) say("已合并选中的重复图片");
+          }
+          $$("#filters button").forEach((b) =>
+            b.setAttribute("aria-pressed", b.dataset.filter === filter),
+          );
+          page = 0;
+          render();
+        }
+        $$("#filters button").forEach(
+          (b) =>
+            (b.onclick = () => {
+              filter = b.dataset.filter;
+              refilter();
+            }),
+        );
+        $("months").onchange =
+          $("formats").onchange =
+          $("unique").onchange =
+            refilter;
+        function update() {
+          const count = chosen.size,
+            all = visible.length && visible.every((m) => chosen.has(m));
+          $("selectAll").textContent = all ? "取消全选" : "全选";
+          $("selectAll").disabled = !visible.length;
+          $("clearAll").hidden = !count;
+          $("shown").textContent =
+            "显示 " +
+            visible.length +
+            " 张" +
+            (filter === "large" ? " · 长边 ≥ 1440 px" : "");
+          $("exportBtn").disabled = !count && !visible.length;
+          $("exportBtn").querySelector("span").textContent = count
+            ? "保存所选"
+            : visible.length === 1
+              ? "保存图片"
+              : "保存全部";
+          const subset = count ? [...chosen] : visible;
+          const external = count
+            ? count - visible.reduce((n, m) => n + (chosen.has(m) ? 1 : 0), 0)
+            : 0;
+          $("selStatus").textContent =
+            (count ? "已选 " : "共 ") +
+            subset.length +
+            " 张 · " +
+            bytes(subset.reduce((s, m) => s + m.end - m.start, 0)) +
+            (external ? "（含其他筛选下的 " + external + " 张）" : "");
+          $$(".tilePick").forEach((b) =>
+            b.setAttribute(
+              "aria-pressed",
+              chosen.has(data[Number(b.dataset.id)]),
+            ),
+          );
+        }
+        function toggle(m) {
+          if (chosen.has(m)) chosen.delete(m);
+          else chosen.add(m);
+          update();
+        }
+        function button(text, cls, click) {
+          const b = document.createElement("button");
+          b.textContent = text;
+          b.className = cls;
+          b.onclick = click;
+          return b;
+        }
+        function render() {
+          thumbs.clear();
+          const grid = $("grid"),
+            pages = $("pages");
+          grid.replaceChildren();
+          pages.replaceChildren();
+          if (!visible.length) {
+            const empty = document.createElement("div");
+            empty.className = "emptyGrid";
+            empty.textContent = "没有符合条件的图片";
+            empty.append(
+              button("清除筛选", "textBtn", () => {
+                filter = "all";
+                $("formats").value = "";
+                $("months").value = "";
+                refilter();
+              }),
+            );
+            grid.append(empty);
+          }
+          const start = page * pageSize,
+            end = Math.min(start + pageSize, visible.length);
+          for (let i = start; i < end; i++) {
+            const m = visible[i],
+              tile = document.createElement("div"),
+              canvas = document.createElement("canvas");
+            const title = m.width + " × " + m.height;
+            tile.className = "tile";
+            const thumb = button("", "thumb", () => openPhoto(i));
+            thumb.setAttribute(
+              "aria-label",
+              "预览第 " + (i + 1) + " 张，" + title,
+            );
+            thumb.append(canvas);
+            if (m.hdr || m.duplicate) {
+              const tag = document.createElement("span");
+              tag.textContent = [m.hdr ? "HDR" : "", m.duplicate ? "重复" : ""]
+                .filter(Boolean)
+                .join(" · ");
+              thumb.append(tag);
+            }
+            const pick = button("", "tilePick", () => toggle(m));
+            pick.innerHTML = icon("check");
+            pick.dataset.id = m.id;
+            pick.setAttribute("aria-label", "选择第 " + (i + 1) + " 张");
+            const meta = document.createElement("div");
+            meta.className = "catMeta";
+            meta.append(
+              document.createTextNode(title),
+              Object.assign(document.createElement("span"), {
+                textContent: m.format,
+              }),
+            );
+            tile.append(thumb, pick, meta);
+            grid.append(tile);
+            thumbs.observe(canvas, blobOf(m), m.width, m.height, () => {
+              thumb.textContent = "暂不可预览";
+            });
+          }
+          if (visible.length > pageSize) {
+            const total = Math.ceil(visible.length / pageSize);
+            const flip = (step) => {
+              page += step;
+              render();
+              $("results").scrollIntoView({ behavior: "instant" });
+            };
+            const prev = button("上一页", "secondary", () => flip(-1)),
+              next = button("下一页", "secondary", () => flip(1));
+            prev.disabled = !page;
+            next.disabled = page + 1 === total;
+            pages.append(
+              prev,
+              document.createTextNode(page + 1 + " / " + total),
+              next,
+            );
+          }
+          pages.hidden = !pages.childElementCount;
+          update();
+        }
+        $("selectAll").onclick = () => {
+          const all = visible.every((m) => chosen.has(m));
+          for (const m of visible) all ? chosen.delete(m) : chosen.add(m);
+          update();
+        };
+        $("clearAll").onclick = () => {
+          chosen.clear();
+          update();
+        };
+        $("exportBtn").onclick = () => {
+          const items = chosen.size
+            ? data.filter((m) => chosen.has(m))
+            : visible;
+          if (items.length === 1) return saveOne(items[0]);
+          if (items.length)
+            try {
+              packImages(items.map(entry));
+            } catch {
+              say("无法打包，请减少所选图片后重试。");
+            }
+        };
+        const viewer = $("viewer"),
+          photo = $("photo");
+        let index = 0,
+          previewURL = "";
+        function releasePreview() {
+          photo.removeAttribute("src");
+          if (previewURL) URL.revokeObjectURL(previewURL);
+          previewURL = "";
+        }
+        function openPhoto(i) {
+          releasePreview();
+          index = (i + visible.length) % visible.length;
+          const m = visible[index];
+          $("viewCount").textContent = index + 1 + " / " + visible.length;
+          $("viewPick").checked = chosen.has(m);
+          $("viewMeta").textContent =
+            m.width +
+            " × " +
+            m.height +
+            " · " +
+            m.format +
+            (m.hdr ? " HDR" : "") +
+            " · " +
+            bytes(m.end - m.start);
+          $("viewSource").textContent =
+            (files.length > 1 && m.month
+              ? "文件修改于 " + m.month + " · "
+              : "") +
+            files[m.fileIndex].name +
+            " · " +
+            (m.id + 1);
+          $$(".stage button").forEach((b) => (b.hidden = visible.length === 1));
+          photo.hidden = false;
+          $("failView").hidden = true;
+          photo.onerror = () => {
+            if (previewURL) {
+              photo.hidden = true;
+              $("failView").hidden = false;
+            }
+          };
+          const max =
+            window.matchMedia("(pointer: coarse)").matches ||
+            navigator.deviceMemory <= 4
+              ? 20000000
+              : 40000000;
+          if (m.width * m.height <= max) {
+            previewURL = URL.createObjectURL(blobOf(m));
+            photo.src = previewURL;
+          } else {
+            photo.hidden = true;
+            $("failView").hidden = false;
+          }
+          if (!viewer.open) viewer.showModal();
+        }
+        $("viewPick").onchange = () => toggle(visible[index]);
+        $("single").onclick = () => saveOne(visible[index]);
+        viewer.querySelector(".previous").onclick = () => openPhoto(index - 1);
+        viewer.querySelector(".next").onclick = () => openPhoto(index + 1);
+        viewer.onclose = releasePreview;
+        viewer.onkeydown = (e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            openPhoto(index + (e.key === "ArrowRight" ? 1 : -1));
+          }
+        };
+        const stage = viewer.querySelector(".stage");
+        let touch = null;
+        stage.addEventListener(
+          "touchstart",
+          (e) => {
+            touch = e.touches.length === 1 ? e.touches[0] : null;
+          },
+          { passive: true },
+        );
+        stage.addEventListener(
+          "touchend",
+          (e) => {
+            if (!touch || e.changedTouches.length !== 1) return;
+            const point = e.changedTouches[0],
+              dx = point.clientX - touch.clientX;
+            if (
+              Math.abs(dx) > 55 &&
+              Math.abs(dx) > 2 * Math.abs(point.clientY - touch.clientY)
+            )
+              openPhoto(index + (dx > 0 ? -1 : 1));
+            touch = null;
+          },
+          { passive: true },
+        );
+      })();
+    </script>
+  </body>
+</html>
