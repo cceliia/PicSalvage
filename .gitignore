@@ -1,0 +1,17 @@
+*.0
+*.1
+*.idx
+*.cache
+*.dat
+*.bin
+*.zip
+*.jpg
+*.jpeg
+*.gif
+*.png
+*.webp
+*.heic
+blob cache/
+output/
+recovered*/
+__pycache__/
